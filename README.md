@@ -30,13 +30,19 @@ For manual installation, download `software-testing.zip` from [Releases](https:/
 
 ## Choose how far to explore
 
-![Lite saves, cancels and reopens a note. Full adds menus, filters and boundary inputs. Ultra starts with a first impression and adds interrupted sessions.](docs/modes.png)
+![Lite covers frequent tasks, Full covers reachable workflows from a user’s perspective, and Ultra adds independent exploration and longer sessions.](docs/modes.png)
 
 | Mode | When to use it | Example request |
 | --- | --- | --- |
 | **Lite** | Check a frequent task and its immediate branches after a change. | “Try editing a note, cancel halfway through, then reopen it.” |
-| **Full** · default | Map reachable features, including gestures, settings, conditional actions and failure paths. | “Test the notes app before release. Look for actions that only appear after selecting multiple notes.” |
-| **Ultra** | Try a new user’s goal before reading project history, then run Full and explore longer sessions. | “Start with no instructions. Find a way to organize research notes, switch apps mid-edit and resume.” |
+| **Full** · default | Test all reachable features from a user’s perspective, including gestures, settings, conditional actions and failure paths. | “Test the notes app before release. Look for actions that only appear after selecting multiple notes.” |
+| **Ultra** | Pursue a user’s goal before reading project history, then run Full and explore longer sessions. | “Start with no instructions. Find a way to organize research notes, switch apps mid-edit and resume.” |
+
+### Which branches would the agent test?
+
+Suppose the main task is editing a note. Follow a branch to an action and read across to see which modes cover it in this example. The exact paths depend on your goal and the app’s features.
+
+<img src="docs/branches.png" width="920" alt="Nine example paths in a notes app. Lite covers save, cancel and retry. Full adds filtering, moving notes and undoing an archive. Ultra also explores app switches, role changes and repeated interruptions.">
 
 Every mode checks the outcome and the interaction itself. For a notes app, that means following an edit beyond the Save button.
 
@@ -46,19 +52,29 @@ Every mode checks the outcome and the interaction itself. For a notes app, that 
 
 ## Review a recording
 
-Watch the top edge of the player in this [synthetic clip](examples/rise.mp4). Both panels start rising together. **Halfway up, the panel on the right vanishes for 83 milliseconds.** It reappears and keeps sliding up. Both end on the same screen.
+Watch the top edge of the player in this slow-motion comparison. Both panels start rising together. **Halfway up, the panel on the right vanishes for 83 milliseconds.** It reappears and keeps sliding up. Both end on the same screen.
 
 ![Quarter-speed comparison. The left player rises smoothly. The right player vanishes for five frames mid-slide and resumes.](docs/comparison.gif)
 
-The scanner flags the slide with a `return` cue. The largest change is at frame **90**. Inspecting the frames on either side reveals the interruption from **1.500 to 1.583 s**. Follow the orange sun on the cover through the 20 frames before and 20 frames after the flash.
+The scanner flags the slide in the [synthetic clip on the right](examples/rise.mp4) with a `return` cue. The largest change is at frame **90**. Inspecting the frames on either side reveals the interruption from **1.500 to 1.583 s**. Follow the orange sun on the cover through the 20 frames before and 20 frames after the flash.
 
-![45 consecutive frames, read left to right. The player rises in frames 70–89, disappears in frames 90–94, then continues rising to fill the screen in frames 95–114.](docs/flash.png)
+<img src="docs/flash.png" width="920" alt="45 consecutive frames, read left to right. The player rises in frames 70–89, disappears in frames 90–94, then continues rising to fill the screen in frames 95–114.">
+
+### How the scanner finds the five-frame flash
+
+These five signals come from the same recording, aligned by frame number. At frames 90 and 95, the difference between adjacent frames spikes and structural similarity drops. The screen stays bright for five frames between those changes. Checking the original frames confirms that the player vanished.
+
+<img src="docs/analysis.png" width="920" alt="Frame differences, structural similarity, brightness, optical flow and target edge coverage for frames 70–114. The bright interval at 90–94 interrupts upward motion.">
+
+The scanner uses presentation timestamps to measure intervals. It compares when the top, body and bottom of the screen respond, tracks feature points with optical flow and checks when the destination’s edges appear. Gaps in the motion trace indicate insufficient tracking data. Confirming device stutter requires independent measurement. [Read about the calculations and thresholds](skills/software-testing/scripts/guide.md)
+
+### Review the evidence independently
 
 For a blind review, give the agent only the original video. Keep your own bug list until the review is complete.
 
 > Use software-testing to review recording.mp4 blind. Identify the actions yourself. Check the start, motion and landing of each transition in both directions. Give frame numbers, timestamps and any gaps in the evidence.
 
-The local scanner uses frame differences, structural similarity, optical flow and brightness to identify moments worth inspecting. The reviewer also checks unflagged actions, compares repeated interactions and explains intentional fades or cuts. With authorization, independent reviewers can examine the same clip before comparing findings.
+The reviewer also checks unflagged actions, compares repeated interactions and explains intentional fades or cuts. With authorization, independent reviewers can examine the same clip before comparing findings.
 
 ## What you get back
 

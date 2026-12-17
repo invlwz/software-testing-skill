@@ -13,13 +13,13 @@ Test the product the user named. Report in the user's language. Reproduce and do
 - Identify the app, build, branch, platform and a distinguishing screen before expanding coverage. If the user supplied only a recording, follow **Recording review** and **Deliverables**. Limit conclusions to the visible samples.
 - Use authorized tools and isolated test data. This skill grants no access to devices, input control, recording, real accounts or external services. Respect project rules. In an authorized disposable environment, accept permission prompts needed for the current feature and verify dismissal. Follow the case when testing denial or revocation. Never grant real account or device permissions automatically.
 - Prefer available platform tools such as XCUITest, ADB, Playwright or native automation. Record what the environment can exercise. In the absence of a UI driver or capture permission, continue with available evidence and mark coverage gaps.
-- Keep evidence outside the source tree. Reuse the project's QA archive or create a new run under `~/software-qa/<app>/<platform>/<build>/<run>/`. Save a checklist, test state, evidence index, uncertainties and next steps before interruptions. On resume, verify live state. Consult past reports for retests and stable issue IDs, except during a blind review or an Ultra first impression. Historical evidence never counts as a new test.
+- Keep evidence outside the source tree. Reuse the project's QA archive or create a new run under `~/software-qa/<app>/<platform>/<build>/<run>/`. Save a checklist, test state, evidence index, uncertainties and next steps before interruptions. On resume, verify live state. Consult past reports for retests and stable issue IDs, except during a blind review or the initial independent exploration in Ultra. Historical evidence never counts as a new test.
 
 | Mode | Scope |
 | --- | --- |
 | Lite | High-frequency tasks and directly related branches. Apply the full review process to each. |
-| Full (default) | Inventory all reachable features from product docs and the actual UI. Include secondary menus, gestures, settings, conditional entry points and failure paths. |
-| Ultra | Start with a fresh user's goal before reading docs, source or history. Then run Full and extended, role-based exploration with interruptions, context switching, backgrounding and state restoration. Report subjective usability notes separately. |
+| Full (default) | Test all reachable features from the user's perspective. Build the inventory from product docs and the actual UI. Include secondary menus, gestures, settings, conditional entry points and failure paths. |
+| Ultra | Pursue a user's goal independently before reading docs, source or history. Then run Full and extended, role-based exploration with interruptions, context switching, backgrounding and state restoration. Report subjective usability notes separately. |
 
 ## Exercise each path
 
