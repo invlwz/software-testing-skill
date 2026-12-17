@@ -46,11 +46,13 @@ Every mode checks the outcome and the interaction itself. For a notes app, that 
 
 ## Review a recording
 
-Watch the [three-second synthetic clip](examples/fade.mp4). The library fades out as the player fades in. The player is fully visible for 12 frames. **Then the library flashes back for 83 milliseconds.**
+Watch the top edge of the player in this [synthetic clip](examples/rise.mp4). Both panels start rising together. **Halfway up, the panel on the right vanishes for 83 milliseconds.** It reappears and keeps sliding up. Both end on the same screen.
 
-![36 consecutive frames at 60 fps. Frames 61–78 show the crossfade. Frames 78–89 show the player, then frames 90–94 show the library. The player returns at frame 95. The brightness chart follows the same sequence.](docs/flash.png)
+![Quarter-speed comparison. The left player rises smoothly. The right player vanishes for five frames mid-slide and resumes.](docs/comparison.gif)
 
-Read each row from left to right. The brightness bars trace the smooth fade and the sudden spike. The scanner flags a `return` at **1.500–1.583 s**. The five highlighted frames show exactly which page came back.
+The scanner flags the slide with a `return` cue. The largest change is at frame **90**. Inspecting the frames on either side reveals the interruption from **1.500 to 1.583 s**. Follow the orange sun on the cover through the 20 frames before and 20 frames after the flash.
+
+![45 consecutive frames, read left to right. The player rises in frames 70–89, disappears in frames 90–94, then continues rising to fill the screen in frames 95–114.](docs/flash.png)
 
 For a blind review, give the agent only the original video. Keep your own bug list until the review is complete.
 
@@ -80,16 +82,16 @@ With [uv](https://docs.astral.sh/uv/) installed, run the demo locally. No API ke
 ```sh
 git clone https://github.com/invlwz/software-testing-skill.git
 cd software-testing-skill
-uv run skills/software-testing/scripts/scan.py examples/fade.mp4 out
+uv run skills/software-testing/scripts/scan.py examples/rise.mp4 out
 ```
 
 Open **out/report.html** for the event index, contact sheets, motion plots and CSV data. To export the five suspect frames at their original resolution, run this command.
 
 ```sh
-uv run skills/software-testing/scripts/scan.py examples/fade.mp4 detail --window 1.50 1.57
+uv run skills/software-testing/scripts/scan.py examples/rise.mp4 detail --window 1.50 1.57
 ```
 
-For comparison, the [original slide transition](examples/flash.mp4) has the same five-frame flashback. [Download its offline report](https://github.com/invlwz/software-testing-skill/releases/download/v1.0.0/blinkqa-demo.zip) to explore the scanner output without installing anything.
+Compare this with a flash **after** a [crossfade](examples/fade.mp4) or a [horizontal slide](examples/flash.mp4). [Download the horizontal slide’s offline report](https://github.com/invlwz/software-testing-skill/releases/download/v1.0.0/blinkqa-demo.zip) to explore the scanner output without installing anything.
 
 Use a fresh output directory for each run. For pip, install `skills/software-testing/scripts/requirements.txt` in a Python 3.12 virtual environment and replace `uv run` with `python`. See the [scanner guide](skills/software-testing/scripts/guide.md) for thresholds, data fields and limitations.
 

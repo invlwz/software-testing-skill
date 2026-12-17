@@ -40,11 +40,13 @@ npx skills add invlwz/software-testing-skill --skill software-testing
 
 ## 盲审录屏
 
-看这段[三秒钟的合成演示](../examples/fade.mp4)。曲库列表逐渐淡出，播放器完全显示并保持了 12 帧。**随后，旧列表突然闪回了 83 毫秒。** 如果只看最后的截图，播放器一切正常。
+看这段[合成演示](../examples/rise.mp4)，留意播放面板的上边缘。左右两边同时开始上滑，**滑到一半，右边的面板突然消失了 83 毫秒**，随后重新出现，继续滑到全屏。如果只看最终截图，两边完全一样。
 
-![从左到右逐行阅读 36 个连续帧。第 61 至 78 帧显示渐变过程，第 78 至 89 帧是播放器，第 90 至 94 帧突然出现旧列表，第 95 帧恢复播放器。下方亮度图按同一顺序排列。](zh-CN/flash.png)
+![四分之一速度慢放。左侧面板平滑上升，右侧面板上滑到一半时消失了五帧，随后继续上滑。](zh-CN/comparison.gif)
 
-前两行是正常渐变，第三行播放界面已经稳定。最后一行，扫描器在 **1.500–1.583 秒** 标出了 `return`。对照底部突然升高的五根亮度柱和红框里的原始画面，就能确认闪回来的是曲库列表。
+扫描器给这段上滑动画标出了 `return` 提示，画面变化最大的是第 **90** 帧。逐帧核对后，可以把闪动定位在 **1.500–1.583 秒**。跟着封面上的橙色太阳看，红框前后各有 20 帧，能看出同一个面板是怎样继续上滑的。
+
+![按行从左到右看连续 45 帧。第 70 至 89 帧面板逐渐上滑，第 90 至 94 帧突然消失，第 95 至 114 帧重新出现并继续上滑至全屏。](zh-CN/flash.png)
 
 做盲审时，只交给助手原始录屏。等它提交观察结果后，再拿自己的问题清单核对。
 
@@ -54,7 +56,7 @@ npx skills add invlwz/software-testing-skill --skill software-testing
 
 ## 测完会拿到什么
 
-![合成录屏的缺陷报告示例。播放器最终打开，功能通过。第 90 至 94 帧显示旧列表，视觉异常。设备性能尚未实测。](zh-CN/report.png)
+![合成录屏的缺陷报告示例。播放器最终打开，功能通过。第 90 至 94 帧播放面板消失，视觉异常。设备性能尚未实测。](zh-CN/report.png)
 
 一轮实测会留下**缺陷报告、覆盖清单和证据索引**。上图展示了仅凭录屏可以做出的判断。要确认设备是否真的卡顿，还需要关闭录屏单独复测，结合平台性能数据判断。
 
@@ -74,16 +76,16 @@ npx skills add invlwz/software-testing-skill --skill software-testing
 ```sh
 git clone https://github.com/invlwz/software-testing-skill.git
 cd software-testing-skill
-uv run skills/software-testing/scripts/scan.py examples/fade.mp4 out
+uv run skills/software-testing/scripts/scan.py examples/rise.mp4 out
 ```
 
-打开 **out/report.html**，查看事件索引、画面拼图、运动轨迹和 CSV 数据。下面的命令可以导出闪回的五帧原图。
+打开 **out/report.html**，查看事件索引、画面拼图、运动轨迹和 CSV 数据。下面的命令可以导出面板消失时的五帧原图。
 
 ```sh
-uv run skills/software-testing/scripts/scan.py examples/fade.mp4 detail --window 1.50 1.57
+uv run skills/software-testing/scripts/scan.py examples/rise.mp4 detail --window 1.50 1.57
 ```
 
-还可以对照[横向滑动示例](../examples/flash.mp4)，它也有相同的五帧闪回。[下载滑动示例的离线报告](https://github.com/invlwz/software-testing-skill/releases/download/v1.0.0/blinkqa-demo.zip)即可免安装查看扫描结果。
+还可以对照[渐变](../examples/fade.mp4)和[横向滑动](../examples/flash.mp4)两个示例，看看发生在转场结束后的闪动有什么区别。[下载滑动示例的离线报告](https://github.com/invlwz/software-testing-skill/releases/download/v1.0.0/blinkqa-demo.zip)即可免安装查看扫描结果。
 
 每次扫描使用新的输出目录。如果用 pip，请在 Python 3.12 虚拟环境安装 `skills/software-testing/scripts/requirements.txt` 中的依赖，把命令中的 `uv run` 换成 `python`。详见[扫描说明](scan.zh-CN.md)。
 

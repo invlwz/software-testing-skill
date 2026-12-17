@@ -13,4 +13,4 @@ python -m pip install -r skills/software-testing/scripts/requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-The tests use synthetic arrays and the committed slide and fade videos. The optional [fixture generator](examples/fixture.py) uses Pillow and PyAV. It replaces both samples in your working copy when run directly. Do not commit unrelated changes to the encoded file.
+The tests use synthetic arrays and the committed slide, fade and rising player videos. The optional [fixture generator](examples/fixture.py) uses Pillow and PyAV. It replaces all three samples in your working copy when run directly. Do not commit unrelated changes to the encoded file.

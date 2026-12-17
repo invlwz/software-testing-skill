@@ -136,6 +136,24 @@ class TestRecording(unittest.TestCase):
         self.assertTrue(all(x < 80 for x in means[78:90] + means[95:97]))
         self.assertTrue(all(x > 200 for x in means[90:95]))
 
+    def test_flash_during_rise(self):
+        self.video = root / "examples/rise.mp4"
+        result = self.run_scan()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with (self.out / "events.csv").open() as f:
+            flash, = (r for r in csv.DictReader(f) if "return" in r["signals"].split())
+        self.assertLess(int(flash["first"]), 89)
+        self.assertEqual(int(flash["peak"]), 90)
+        self.assertGreater(int(flash["last"]), 95)
+        with (self.out / "frames.csv").open() as f:
+            rows = list(csv.DictReader(f))
+        # Upward motion on both sides of the five bright library frames.
+        for i in (87, 88, 89, 96, 97, 98):
+            self.assertLess(float(rows[i]["dy"]), -5)
+        spikes = [i for i, row in enumerate(rows) if float(row["mad"]) > 80]
+        self.assertEqual(spikes, [90, 95])
+        self.assertTrue(all(float(r["mean"]) > 200 for r in rows[90:95]))
+
     def test_export(self):
         result = self.run_scan(
             "--window", "1.5", "1.57", "--crop", "30", "50", "110", "70"

@@ -74,9 +74,30 @@ def screen(library, frame):
     return img
 
 
-def build(path, glitch=True, *, fade=False):
+def rising_player(library, player, frame, glitch):
+    # Freeze the animation clock while the wrong page covers the player.
+    step = frame - 70
+    if glitch:
+        step -= min(5, max(0, frame - 89))
+    t = min(1, max(0, step / 39))
+    progress = t * t * (3 - 2 * t)
+    if progress >= 1:
+        return player
+    backdrop = Image.blend(library, Image.new("RGB", library.size, INK), 0.72 * progress)
+    y = round(library.height * (1 - progress))
+    mask = Image.new("L", player.size)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, player.width - 1, player.height + 40),
+        radius=round(32 * min(1, y / 80)),
+        fill=255,
+    )
+    backdrop.paste(player, (0, y), mask)
+    return backdrop
+
+
+def build(path, glitch=True, *, transition="slide"):
     library = screen(True, 0)
-    start = 62 if fade else 18
+    start = {"rise": 71, "fade": 62, "slide": 18}[transition]
     with av.open(str(path), "w") as output:
         stream = output.add_stream("libx264", rate=60)
         stream.cctx.width, stream.cctx.height = library.size
@@ -87,10 +108,12 @@ def build(path, glitch=True, *, fade=False):
                 img = library
             else:
                 img = screen(False, i)
-                if fade and i < 78:
+                if transition == "rise":
+                    img = rising_player(library, img, i, glitch)
+                elif transition == "fade" and i < 78:
                     # The full crossfade and the later flash fit in a 36-frame strip.
                     img = Image.blend(library, img, (i - 61) / 17)
-                elif not fade and i < 42:
+                elif transition == "slide" and i < 42:
                     x = round(400 * (1 - (i - 17) / 24) ** 2)
                     img = img.copy()
                     img.paste(library.crop((400 - x, 0, 400, 760)), (0, 0))
@@ -102,4 +125,5 @@ def build(path, glitch=True, *, fade=False):
 
 if __name__ == "__main__":
     build(ROOT / "flash.mp4")
-    build(ROOT / "fade.mp4", fade=True)
+    build(ROOT / "fade.mp4", transition="fade")
+    build(ROOT / "rise.mp4", transition="rise")
