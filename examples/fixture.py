@@ -74,19 +74,23 @@ def screen(library, frame):
     return img
 
 
-def build(path, glitch=True):
+def build(path, glitch=True, *, fade=False):
     library = screen(True, 0)
+    start = 62 if fade else 18
     with av.open(str(path), "w") as output:
         stream = output.add_stream("libx264", rate=60)
         stream.cctx.width, stream.cctx.height = library.size
         stream.cctx.pix_fmt = "yuv420p"
         stream.cctx.options = {"crf": "17", "threads": "2"}
         for i in range(180):
-            if i < 18 or (glitch and 90 <= i < 95):
+            if i < start or (glitch and 90 <= i < 95):
                 img = library
             else:
                 img = screen(False, i)
-                if i < 42:
+                if fade and i < 78:
+                    # The full crossfade and the later flash fit in a 36-frame strip.
+                    img = Image.blend(library, img, (i - 61) / 17)
+                elif not fade and i < 42:
                     x = round(400 * (1 - (i - 17) / 24) ** 2)
                     img = img.copy()
                     img.paste(library.crop((400 - x, 0, 400, 760)), (0, 0))
@@ -98,3 +102,4 @@ def build(path, glitch=True):
 
 if __name__ == "__main__":
     build(ROOT / "flash.mp4")
+    build(ROOT / "fade.mp4", fade=True)

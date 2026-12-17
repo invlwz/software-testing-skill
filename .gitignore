@@ -8,6 +8,7 @@ out/
 reports/
 *.mp4
 !examples/flash.mp4
+!examples/fade.mp4
 *.mov
 *.webm
 *.zip

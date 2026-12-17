@@ -121,6 +121,21 @@ class TestRecording(unittest.TestCase):
                 self.assertTrue((self.out / name).is_file(), name)
         self.assertNotEqual(self.run_scan().returncode, 0)
 
+    def test_fade_then_flash(self):
+        self.video = root / "examples/fade.mp4"
+        result = self.run_scan()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with (self.out / "events.csv").open() as f:
+            fade, flash = csv.DictReader(f)
+        self.assertNotIn("return", fade["signals"].split())
+        self.assertIn("return", flash["signals"].split())
+        self.assertEqual((int(flash["first"]), int(flash["last"])), (90, 95))
+        with (self.out / "frames.csv").open() as f:
+            means = [float(r["mean"]) for r in csv.DictReader(f)]
+        self.assertTrue(all(means[i] > means[i + 1] for i in range(61, 78)))
+        self.assertTrue(all(x < 80 for x in means[78:90] + means[95:97]))
+        self.assertTrue(all(x > 200 for x in means[90:95]))
+
     def test_export(self):
         result = self.run_scan(
             "--window", "1.5", "1.57", "--crop", "30", "50", "110", "70"
