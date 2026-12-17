@@ -1,0 +1,25 @@
+name: Scanner or review issue
+description: Report a missed transition, a false alarm, or an installation problem.
+body:
+  - type: markdown
+    attributes:
+      value: This issue is public. Please use synthetic examples. Remove private names, file paths, tokens and screen content.
+  - type: textarea
+    id: observation
+    attributes:
+      label: What happened and what did you expect?
+      description: Include the action and the time range if there is a recording.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Add a minimal command or prompt and any relevant cue or frame numbers.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, agent, Python version and BlinkQA release or commit
