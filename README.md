@@ -60,13 +60,25 @@ The scanner flags the slide in the [synthetic clip on the right](examples/rise.m
 
 <img src="docs/flash.png" width="920" alt="45 consecutive frames, read left to right. The player rises in frames 70–89, disappears in frames 90–94, then continues rising to fill the screen in frames 95–114.">
 
+### Why scan locally after recording?
+
+**Would five screenshots per second catch this flash?** We sampled the three-second, 60 fps clip every 0.2 seconds starting at zero. That gave us 15 images. The player is visible in frame 84 (1.4 s) and frame 96 (1.6 s). The five frames where the player disappears (90–94) fell between those samples.
+
+BlinkQA separates measurement from judgment.
+
+- **Check every recorded frame.** The scanner reduces image size for analysis and compares all 180 frames in sequence. Original timestamps and frame numbers let you revisit the exact moment at full resolution.
+- **Run the analysis after capture.** Video decoding and optical flow then run without competing with the animation being tested. Recording itself still adds overhead. Retest suspected device stutter with recording off.
+- **Choose what to share.** Once dependencies are installed, you can generate a timeline, contact sheets and CSV files offline without a model API. You can inspect them locally and share selected excerpts with an AI reviewer, avoiding the cost of submitting every frame. A cloud agent may send the material you share to its provider.
+
+A brightness spike could be an intentional transition. The scanner points to moments worth replaying. The reviewer checks them against the intended action and surrounding footage, then reviews unflagged interactions too.
+
 ### How the scanner finds the five-frame flash
 
 These five signals come from the same recording, aligned by frame number. At frames 90 and 95, the difference between adjacent frames spikes and structural similarity drops. The screen stays bright for five frames between those changes. Checking the original frames confirms that the player vanished.
 
 <img src="docs/analysis.png" width="920" alt="Frame differences, structural similarity, brightness, optical flow and target edge coverage for frames 70–114. The bright interval at 90–94 interrupts upward motion.">
 
-The scanner uses presentation timestamps to measure intervals. It compares when the top, body and bottom of the screen respond, tracks feature points with optical flow and checks when the destination’s edges appear. Gaps in the motion trace indicate insufficient tracking data. Confirming device stutter requires independent measurement. [Read about the calculations and thresholds](skills/software-testing/scripts/guide.md)
+The scanner uses presentation timestamps to measure intervals. It compares when the top, body and bottom of the screen respond, tracks feature points with optical flow and checks when the destination’s edges appear. Gaps in the motion trace indicate insufficient tracking data. [Read about the calculations and thresholds](skills/software-testing/scripts/guide.md)
 
 ### Review the evidence independently
 
@@ -74,7 +86,7 @@ For a blind review, give the agent only the original video. Keep your own bug li
 
 > Use software-testing to review recording.mp4 blind. Identify the actions yourself. Check the start, motion and landing of each transition in both directions. Give frame numbers, timestamps and any gaps in the evidence.
 
-The reviewer also checks unflagged actions, compares repeated interactions and explains intentional fades or cuts. With authorization, independent reviewers can examine the same clip before comparing findings.
+The reviewer compares repeated interactions and explains intentional fades or cuts. With authorization, independent reviewers can examine the same clip before comparing findings.
 
 ## What you get back
 
