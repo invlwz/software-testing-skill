@@ -86,7 +86,11 @@ BlinkQA 把测量和判断分开做。
 
 ![合成录屏的缺陷报告示例。播放器最终打开，功能通过。第 90 至 94 帧播放面板消失，视觉异常。设备性能尚未实测。](zh-CN/report.png)
 
-一轮实测会留下**缺陷报告、覆盖清单和证据索引**。上图展示了仅凭录屏可以做出的判断。要确认设备是否真的卡顿，还需要关闭录屏单独复测，结合平台性能数据判断。
+**[下载离线交互演示](https://github.com/invlwz/software-testing-skill/releases/latest/download/blinkqa-demo.zip)**，解压后打开中文版 `zh-CN.html` 或英文版 `replay.html`。点击「上滑中闪回」，可以看到播放面板消失的五帧。
+
+默认交付的[交互报告](../skills/software-testing/references/report.md)把测试树、各设备结果、问题、录像和证据放在同一页。默认以 0.25× 回放，片段结束后自动暂停，浏览器允许本地存储时会记住倍率。点击轨迹或曲线可跳帧，左右拖动可预览，按住 Ctrl 或 ⌘ 滚动滚轮可缩放横轴。
+
+所有档位都检查页面设计风格是否一致。二级页面或弹层明显偏离主要页面时，报告会附上对照证据。要确认设备是否真的卡顿，还需关闭录屏单独复测，核对平台性能数据。
 
 | 交付内容 | 可以核对什么 |
 | --- | --- |
@@ -113,7 +117,7 @@ uv run skills/software-testing/scripts/scan.py examples/rise.mp4 out
 uv run skills/software-testing/scripts/scan.py examples/rise.mp4 detail --window 1.50 1.57
 ```
 
-还可以对照[渐变](../examples/fade.mp4)和[横向滑动](../examples/flash.mp4)两个示例，看看发生在转场结束后的闪动有什么区别。[下载滑动示例的离线报告](https://github.com/invlwz/software-testing-skill/releases/download/v1.0.0/blinkqa-demo.zip)即可免安装查看扫描结果。
+还可以对照[渐变](../examples/fade.mp4)和[横向滑动](../examples/flash.mp4)两个示例，看看发生在转场结束后的闪动有什么区别。离线演示包中包含这三段录像及各自的扫描索引。
 
 每次扫描使用新的输出目录。如果用 pip，请在 Python 3.12 虚拟环境安装 `skills/software-testing/scripts/requirements.txt` 中的依赖，把命令中的 `uv run` 换成 `python`。详见[扫描说明](scan.zh-CN.md)。
 

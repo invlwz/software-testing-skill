@@ -92,7 +92,11 @@ The reviewer compares repeated interactions and explains intentional fades or cu
 
 ![Sample finding from the synthetic clip. The player opens successfully. The visual check fails on frames 90–94. Device performance remains unmeasured.](docs/report.png)
 
-A live test produces a **bug report, coverage matrix and evidence index**. The example above shows how to read a finding from video alone. Confirming device stutter requires a separate run without recording and platform timing data.
+**[Download the offline interactive demo](https://github.com/invlwz/software-testing-skill/releases/latest/download/blinkqa-demo.zip)** and extract the folder. Open `replay.html` in English or `zh-CN.html` in Simplified Chinese. Select **Mid-slide flash** to see the player disappear for five frames.
+
+The default [interactive report](skills/software-testing/references/report.md) connects the test tree, per-device results, issues, recordings and evidence. Playback starts at 0.25×, remembers your speed when storage is available and pauses after the selected action. Click or drag on Motion and Timeline to inspect frames. Hold Ctrl or Command and scroll to zoom the time axis.
+
+Each mode checks whether secondary screens and overlays match the product's design. For a mismatch, compare both screens side by side using the linked evidence. To confirm device stutter, repeat the action without recording and check platform timing data.
 
 | Deliverable | What you can verify |
 | --- | --- |
@@ -119,7 +123,7 @@ Open **out/report.html** for the event index, contact sheets, motion plots and C
 uv run skills/software-testing/scripts/scan.py examples/rise.mp4 detail --window 1.50 1.57
 ```
 
-Compare this with a flash **after** a [crossfade](examples/fade.mp4) or a [horizontal slide](examples/flash.mp4). [Download the horizontal slide’s offline report](https://github.com/invlwz/software-testing-skill/releases/download/v1.0.0/blinkqa-demo.zip) to explore the scanner output without installing anything.
+Compare this with a flash **after** a [crossfade](examples/fade.mp4) or a [horizontal slide](examples/flash.mp4). The offline demo includes all three clips and their scan indexes.
 
 Use a fresh output directory for each run. For pip, install `skills/software-testing/scripts/requirements.txt` in a Python 3.12 virtual environment and replace `uv run` with `python`. See the [scanner guide](skills/software-testing/scripts/guide.md) for thresholds, data fields and limitations.
 

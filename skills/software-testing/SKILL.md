@@ -30,6 +30,10 @@ Test the product the user named. Report in the user's language. Reproduce and do
 5. Use one operator per device. Isolate devices and data. For suspected stutter, repeat without recording, avoiding competing workloads. Compare first and repeated runs against steady-state timings using platform frame or hitch metrics when available. Resume recording afterward.
 6. The lead reviewer owns the checklist and verifies the evidence. Independent reviewers may review recordings in parallel when authorized. Request another live run only for important unresolved cases after repeated attempts.
 
+### Visual consistency in every mode
+
+Add a separate checklist item for visual consistency. Compare each in-scope screen, secondary view and overlay against the design system or common screens on the same platform and theme. Check colors, type hierarchy, icons, spacing and control styling. Exclude system UI and intentional differences. For a clear mismatch, use the category **Design inconsistency** and give the entry path, specific difference and paired screenshots or timestamps. Mark unclear intent for review.
+
 ## Recording review
 
 For a blind review, use only the original recording and scanner output. Withhold prior reports, expected defects, action logs and performance data until the reviewer submits their conclusions.
@@ -47,6 +51,10 @@ For a blind review, use only the original recording and scanner output. Withhold
 6. Record normal behavior too. Explicitly list checks for deliberate fades, idle changes, counters and other dynamic controls where present. Explain dismissed cues. Keep unresolved observations separate.
 
 ## Deliverables
+
+Default to an [offline interactive report](references/report.md) for every mode and recording-only reviews. From the installed skill folder, run `python3 scripts/replay.py --init RUN` once. Keep each recording and its scan under RUN, for example `RUN/phone/run.mp4` and `RUN/phone/scan/`. Fill in `RUN/report.json` as testing proceeds. Use the user's language for findings and select English or Simplified Chinese for the interface. Reuse the [bundled template](assets/report.html). Keep the filled report out of blind reviews.
+
+Run `python3 scripts/replay.py RUN` and `python3 scripts/replay.py --check RUN`. Check the tree, issue links, playback positions and evidence files. Link `RUN/replay.html` first and keep its attachments together unless the user requests another format. When there is no recording, attach screenshots or logs and document gaps. The scanner's per-clip `report.html` remains available separately.
 
 Save a fresh report, coverage matrix and evidence links. For each device record passed, failed, blocked and untested cases. Separate functional result, visual correctness, timing and measured performance. Missing evidence cannot support a pass.
 

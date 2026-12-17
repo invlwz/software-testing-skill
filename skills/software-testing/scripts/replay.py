@@ -1,0 +1,465 @@
+"""Build the offline BlinkQA replay. All evidence paths are batch-relative."""
+
+import argparse
+import csv
+import json
+import math
+import os
+import re
+import tempfile
+from datetime import date
+from pathlib import Path
+from urllib.parse import quote
+
+TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "report.html"
+INPUT = "report.json"
+OUTPUT = "replay.html"
+MARKER = "<!-- BlinkQA:replay -->"
+TOKEN = "%%REPORT_JSON%%"
+STATES = ("Fail", "Review", "Blocked", "Partial", "Untested", "Pass")
+SEVERITY = ("High", "Medium", "Minor", "Low")
+HISTORY = ("New", "Persistent", "Recurring", "Not reproduced", "Review")
+ZH = {
+    "Fail": "失败",
+    "Review": "疑点",
+    "Blocked": "受阻",
+    "Partial": "部分",
+    "Untested": "未测",
+    "Pass": "通过",
+    "High": "高",
+    "Medium": "中",
+    "Minor": "中低",
+    "Low": "低",
+    "New": "新增",
+    "Persistent": "仍在",
+    "Recurring": "复发",
+    "Not reproduced": "本轮未复现",
+    "recording": "录像审查",
+    "Regions": "分区",
+    "Tracks": "锚点",
+    "Events": "事件",
+}
+
+
+def localize(data):
+    """Translate controlled vocabulary only. Leave all authored text unchanged."""
+    language = data.get("language", "en")
+    require(language in ("en", "zh-CN"), "language must be en or zh-CN")
+    if language == "zh-CN":
+        data["mode"] = ZH.get(data["mode"], data["mode"])
+        for test in data["tests"]:
+            test["results"] = {
+                device: ZH[value] for device, value in test["results"].items()
+            }
+            test["state"] = ZH[test["state"]]
+            for issue in test["issues"]:
+                for key in ("severity", "history"):
+                    issue[key] = ZH[issue[key]]
+        for video in data["videos"].values():
+            video["tables"] = {ZH[k]: v for k, v in video["tables"].items()}
+    labels = json.loads(TEMPLATE.with_name("labels.json").read_text(encoding="utf-8"))
+
+    def translate(match):
+        key = match[1]
+        return language if key == "language" else labels[key][language]
+
+    return re.sub(r"%%([a-z0-9_]+)%%", translate, TEMPLATE.read_text(encoding="utf-8"))
+
+
+START = {
+    "language": "en",
+    "project": "",
+    "platform": "",
+    "version": "",
+    "date": date.today().isoformat(),
+    "mode": "full",
+    "summary": "",
+    "limits": "",
+    "links": {},
+    "videos": {},
+    "tests": [
+        {
+            "group": "",
+            "title": "",
+            "scope": "",
+            "results": {"Device": "Untested"},
+            "note": "",
+            "clips": [],
+            "links": {},
+            "issues": [],
+        }
+    ],
+}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def pairs(entries):
+    obj = {}
+    for key, val in entries:
+        require(key not in obj, f"Duplicate JSON key {key}")
+        obj[key] = val
+    return obj
+
+
+def text(val, field):
+    require(isinstance(val, str) and val.strip(), f"{field} must be non-empty text")
+    return val
+
+
+def number(val, field):
+    require(
+        type(val) in (int, float) and math.isfinite(val) and val >= 0,
+        f"{field} must be a finite non-negative number",
+    )
+    return val
+
+
+def fields(obj, loc, required, optional="", structured=""):
+    require(isinstance(obj, dict), f"{loc} must be an object")
+    unknown = set(obj).difference(
+        (required + " " + optional + " " + structured).split()
+    )
+    require(not unknown, f"{loc} unknown field {', '.join(sorted(unknown))}")
+    for key in required.split():
+        text(obj.get(key), f"{loc}.{key}")
+    for key in optional.split():
+        if key in obj:
+            require(isinstance(obj[key], str), f"{loc}.{key} must be text")
+
+
+class Batch:
+    def __init__(self, root):
+        self.root = root.resolve(strict=True)
+
+    def path(self, name):
+        name = text(name, "asset path")
+        require(
+            not any(ch in name for ch in ("\\", ":", "\0"))
+            and not name.startswith("/")
+            and ".." not in name.split("/"),
+            f"Expected a relative path within the run {name}",
+        )
+        p = self.root / name
+        require(self.root in p.resolve().parents, f"Path leaves the run folder {name}")
+        return p
+
+    def url(self, name):
+        p = self.path(name)
+        require(p.is_file() and p.stat().st_size, f"Missing or empty attachment {name}")
+        return quote(p.relative_to(self.root).as_posix(), safe="/")
+
+    def links(self, item):
+        links = item.get("links", {})
+        require(isinstance(links, dict), "links must map labels to files")
+        item["links"] = {
+            text(k, "evidence label"): self.url(v) for k, v in links.items()
+        }
+
+    def scan(self, name, video):
+        folder = self.path(name)
+
+        def asset(file):
+            return self.url(str((folder / file).relative_to(self.root).as_posix()))
+
+        def read(file):
+            asset(file)
+            with (folder / file).open(encoding="utf-8-sig", newline="") as f:
+                return list(csv.DictReader(f))
+
+        asset("summary.json")
+        summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+        video["seconds"] = number(summary["seconds"], name)
+        rows, rhythm = read("events.csv"), read("rhythm.csv")
+        times = {r["id"]: r for r in rhythm}
+        require(
+            len(rows) == len(times) == len(rhythm) == summary["events"],
+            f"{name} event, rhythm and summary counts disagree",
+        )
+        if rows:
+            # Keep the plotted values offline so horizontal zoom can redraw true samples.
+            def values(row, keys):
+                result = [None if row[k] == "" else float(row[k]) for k in keys]
+                require(
+                    all(x is None or math.isfinite(x) for x in result),
+                    f"{name} invalid plot value",
+                )
+                return result
+
+            traces = {i: [] for i in times}
+            asset("tracks.csv")
+            with (folder / "tracks.csv").open(encoding="utf-8-sig", newline="") as f:
+                for point in csv.DictReader(f):
+                    i = point["id"]
+                    require(i in traces, f"{name} unknown track {i}")
+                    columns = (
+                        "top_pct",
+                        "body_pct",
+                        "bottom_pct",
+                        "anchor_x",
+                        "anchor_y",
+                        "luma",
+                        "target_pct",
+                    )
+                    traces[i].append((int(point["frame"]), values(point, columns)))
+            asset("frames.csv")
+            with (folder / "frames.csv").open(encoding="utf-8-sig", newline="") as f:
+                ts, series = [], []
+                for sample in csv.DictReader(f):
+                    ts.append(number(float(sample["t"]), name))
+                    series.append(values(sample, ("score", "speed", "dt_ms")))
+            video["series"] = series
+            require(
+                ts
+                and ts[0] == 0
+                and len(ts) == summary["frames"]
+                and all(ts[i - 1] <= ts[i] for i in range(1, len(ts)))
+                and abs(ts[-1] - video["seconds"]) <= 0.001,
+                f"{name} incomplete or non-monotonic frame timestamps",
+            )
+            video["frameTimes"] = ts
+        seen = set()
+        for row in rows:
+            i = row["id"]
+            require(
+                i.isascii()
+                and i.isdigit()
+                and int(i) > 0
+                and i in times
+                and i not in seen,
+                f"{name} inconsistent event ID {i}",
+            )
+            seen.add(i)
+            start, end = (number(float(row[k]), name) for k in ("start", "end"))
+            require(
+                start <= end <= video["seconds"] + 0.001,
+                f"{name} event {i} invalid time",
+            )
+            event = {
+                k: times[i][k]
+                for k in ("top_ms", "body_ms", "bottom_ms", "lag_ms", "cues")
+            }
+            for field in ("still_ms", "jump_s", "gain_pp", "before_luma"):
+                event[field] = times[i].get(field, "")
+            first, ref = int(row["first"]), int(times[i]["ref_frame"])
+            require(
+                1 <= first <= ref < len(ts)
+                and abs(ts[first] - start) <= 0.001
+                and end <= ts[ref] + 0.001,
+                f"{name} event {i} invalid track bounds",
+            )
+            require(
+                [n for n, _ in traces[i]] == list(range(first - 1, ref + 1)),
+                f"{name} event {i} track and frame numbers disagree",
+            )
+            event["trace"] = [point for _, point in traces[i]]
+            event["marks"] = [
+                number(float(times[i][key]), name)
+                for key in (
+                    "origin_s",
+                    "move_s",
+                    "pause_s",
+                    "resume_s",
+                    "brightest_s",
+                    "target_s",
+                    "jump_s",
+                )
+                if times[i].get(key)
+            ]
+            event.update(
+                id=i,
+                start=start,
+                end=end,
+                first=first,
+                ref_frame=ref,
+                signals=row["signals"],
+            )
+            n = i.zfill(3)
+            event["images"] = [
+                asset(f"k{n}.jpg"),
+                asset(f"e{n}.jpg"),
+                asset(f"r{n}.png"),
+            ]
+            video["events"].append(event)
+        video["timeline"] = asset("timeline.png")
+        video["tables"] = {
+            "Regions": asset("rhythm.csv"),
+            "Tracks": asset("tracks.csv"),
+            "Events": asset("events.csv"),
+        }
+        video["overview"] = [asset("overview0.jpg")]
+        for i in range(1, len(list(folder.glob("overview*.jpg")))):
+            video["overview"].append(asset(f"overview{i}.jpg"))
+
+    def load(self):
+        data = json.loads(
+            self.path(INPUT).read_text(encoding="utf-8-sig"), object_pairs_hook=pairs
+        )
+        fields(
+            data,
+            INPUT,
+            "project platform version date mode summary",
+            "language limits environment review",
+            "videos links tests",
+        )
+        require(data["mode"] in ("lite", "full", "ultra", "recording"), "Invalid mode")
+        require(
+            not data.get("review") or data["mode"] == "ultra",
+            "Subjective review requires ultra mode",
+        )
+        self.links(data)
+        videos = data.setdefault("videos", {})
+        require(isinstance(videos, dict), "videos must be an object")
+        for key, v in videos.items():
+            text(key, "clip key")
+            fields(v, key, "title device", "file scan reason poster", "links seconds")
+            self.links(v)
+            file = v.get("file", f"{key}/run.mp4")
+            v["file"] = self.url(file)
+            if v.get("poster"):
+                v["poster"] = self.url(v["poster"])
+            v["events"], v["tables"], v["overview"] = [], {}, []
+            if "seconds" in v:
+                number(v["seconds"], key)
+            if not v.get("reason"):
+                self.scan(v.get("scan", (Path(file).parent / "scan").as_posix()), v)
+            else:
+                text(v["reason"], key + ".reason")
+        tests = data.get("tests")
+        require(isinstance(tests, list) and tests, "Provide at least one test")
+        ids = set()
+        for i, test in enumerate(tests, 1):
+            loc = f"tests[{i}]"
+            fields(
+                test,
+                loc,
+                "group title scope",
+                "note category description",
+                "results clips links issues",
+            )
+            states = test.get("results")
+            require(
+                isinstance(states, dict) and states, f"{loc} missing per-device results"
+            )
+            for device, state in states.items():
+                text(device, loc + ".device")
+                require(state in STATES, f"{loc} unknown result {state}")
+            test["state"] = next(s for s in STATES if s in states.values())
+            self.evidence(test, videos, loc)
+            issues = test.setdefault("issues", [])
+            require(isinstance(issues, list), f"{loc}.issues must be a list")
+            for issue in issues:
+                fields(
+                    issue,
+                    loc,
+                    "id title severity history steps expected actual rate",
+                    "stage note category",
+                    "links clips",
+                )
+                code = issue["id"]
+                require(code not in ids, f"Duplicate issue ID {code}")
+                ids.add(code)
+                require(
+                    issue["severity"] in SEVERITY and issue["history"] in HISTORY,
+                    f"{code} invalid severity or history",
+                )
+                self.evidence(issue, videos, code)
+                require(
+                    issue["clips"] or issue["links"],
+                    f"{code} missing evidence from this run",
+                )
+        return data
+
+    def evidence(self, item, videos, loc):
+        self.links(item)
+        clips = item.setdefault("clips", [])
+        require(isinstance(clips, list), f"{loc}.clips must be a list")
+        for i, clip in enumerate(clips):
+            if isinstance(clip, str):
+                clip = clips[i] = {"video": clip}
+            fields(clip, loc, "video", "quick label", "at event")
+            key = clip["video"]
+            require(key in videos, f"{loc} unknown video {key}")
+            v = videos[key]
+            if "event" in clip:
+                event = next(
+                    (e for e in v["events"] if e["id"] == str(clip["event"])), None
+                )
+                require(event, f"{loc} {key} has no event {clip['event']}")
+                clip.setdefault("at", event["start"])
+            t = number(clip.setdefault("at", 0), loc + ".at")
+            require(
+                "seconds" not in v or t <= v["seconds"] + 0.001,
+                f"{loc} timestamp exceeds duration of {key}",
+            )
+
+
+def build(path, init=False, check=False):
+    if init:
+        path.mkdir(parents=True, exist_ok=True)
+        with (path / INPUT).open("x", encoding="utf-8") as f:
+            json.dump(START, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        print(path / INPUT)
+        return
+    data = Batch(path).load()
+    template = localize(data)
+    raw = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    require(
+        template.count(TOKEN) == 1 and MARKER in template, "Incomplete report template"
+    )
+    content = template.replace(TOKEN, raw.replace("<", "\\u003c")).encode()
+    target = path / OUTPUT
+    require(not target.is_symlink(), "Output cannot be a symlink")
+    if check:
+        require(
+            target.read_bytes() == content, "Report is stale. Regenerate replay.html"
+        )
+    else:
+        if target.exists():
+            with target.open("rb") as f:
+                require(
+                    MARKER.encode() in f.read(120),
+                    "Refusing to overwrite another HTML file",
+                )
+        with tempfile.NamedTemporaryFile(dir=path, delete=False) as tmp:
+            tmp.write(content)
+        try:
+            os.replace(tmp.name, target)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+    tests, videos = data["tests"], data["videos"].values()
+    print(
+        f"{target}  tests={len(tests)}  issues={sum(len(t['issues']) for t in tests)}  "
+        f"clips={len(videos)}  events={sum(len(v['events']) for v in videos)}  "
+        f"unscanned={sum(bool(v.get('reason')) for v in videos)}"
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("batch", type=Path, help="run directory")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--init", action="store_true", help="create report.json without overwriting"
+    )
+    mode.add_argument(
+        "--check",
+        action="store_true",
+        help="verify the generated report and attachments without writing",
+    )
+    args = parser.parse_args()
+    try:
+        build(args.batch.expanduser(), args.init, args.check)
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        TypeError,
+        csv.Error,
+        OverflowError,
+    ) as error:
+        parser.error(str(error))
