@@ -18,8 +18,18 @@ Test the product the user named. Report in the user's language. Reproduce and do
 | Mode | Scope |
 | --- | --- |
 | Lite | High-frequency tasks and directly related branches. Apply the full review process to each. |
-| Full (default) | Test all reachable features from the user's perspective. Build the inventory from product docs and the actual UI. Include secondary menus, gestures, settings, conditional entry points and failure paths. |
-| Ultra | Pursue a user's goal independently before reading docs, source or history. Then run Full and extended, role-based exploration with interruptions, context switching, backgrounding and state restoration. Report subjective usability notes separately. |
+| Full (default) | Traverse one page at a time. Record each state, control or region, available action, expectation, result and evidence. Include secondary menus, gestures, settings, conditional entry points and failure paths. |
+| Ultra | Pursue a user's goal independently before reading docs, source or history. Then run Full and extended, role-based exploration with interruptions, context switching, backgrounding and state restoration. Assess each role’s experience. |
+
+## Count UI operations separately from code verification
+
+- Use platform input on the visible target. Confirm its position and whether anything covers it. Automation may drive touch, pointer or keys. Observe the input, motion, release and resulting state. A successful driver command only confirms it issued input.
+- Record direct calls to internal functions, DOM clicks and dispatched events, state or database mutations, simulated clocks and logic assertions as code verification. Use them for isolated setup, edge cases or cross-checks. Where code is the only evidence, leave the UI path untested or blocked. Capture missed touches before retesting another hit position or similar control. Record disagreements with both sets of evidence.
+- Apply relevant taps, double taps, long presses, typing, scrolling, swipes, drags and multi-touch. Distinguish swiping from press-and-drag. Check pickup, tracking, release and placement, then pause, reverse, cancel and try edge scrolling or competing scroll behavior. Record input the driver cannot perform.
+
+### Full page traversal
+
+Scroll each page to the end. Check hidden gestures, disabled, empty and populated states. Cross-check the inventory against docs and history. Group repeated list rows only when their behavior matches and keep boundary or special cases. Traverse menus, dialogs, drawers and subpages, then return to the next control. Verify cross-page results and reuse records for states already exercised. Before leaving a main page, fill reachable gaps and record what conditions are needed for the rest. Revisit when those conditions are met.
 
 ## Exercise each path
 
@@ -50,9 +60,17 @@ For a blind review, use only the original recording and scanner output. Withhold
 5. At onset, identify the first responding region, the moving object, their time difference and any visible break. During motion, check pauses, jumps, reversals and interruptions. At landing, name what disappeared, what remained and how the destination content appeared. Check the frames on both sides of the largest change. Mark gaps, lost tracking and unsettled references. A score, a timestamp gap or text overlap alone cannot establish stutter or device frame drops.
 6. Record normal behavior too. Explicitly list checks for deliberate fades, idle changes, counters and other dynamic controls where present. Explain dismissed cues. Keep unresolved observations separate.
 
+## Ultra role-based experience review
+
+1. Start before reading product details, implementation or history. Create distinct simulated roles with their own goal, constraints, initial information and observable success criteria. Give each one a goal and let interface feedback guide their first attempt. Save a checkpoint for each role.
+2. After Full, continue each role's workflow across multiple sessions. Carry forward data each role creates through the interface. Revisit prior decisions after changes, interruptions, app switches, relaunches and later sessions. Exercise the steps that affect a decision with visible input.
+3. Verify each goal against its saved outcome and related screens. For example, a scheduling role may enter time-sensitive tasks, make trade-offs, complete a timed item and confirm its state in the list and calendar. Keep the original path if it fails, try plausible alternatives and continue each goal while progress is possible.
+4. Throughout the run, assess workflow, whether functions satisfy the goal, interaction patterns and how the interface presents information. Record friction, helpful design and the cost of extra steps with evidence. Try relevant alternative entry points before calling a feature missing. Label the roles as simulated.
+5. Review each goal, including successful paths. For each suggestion record expectation, observation, cost to the user, the smallest change worth making, priority and a retestable acceptance check. Capture what should be preserved and why. Keep suggestions separate from defects. Link each suggestion to evidence from the run. Report remaining gaps before claiming complete coverage.
+
 ## Deliverables
 
-Default to an [offline interactive report](references/report.md) for every mode and recording-only reviews. From the installed skill folder, run `python3 scripts/replay.py --init RUN` once. Keep each recording and its scan under RUN, for example `RUN/phone/run.mp4` and `RUN/phone/scan/`. Fill in `RUN/report.json` as testing proceeds. Use the user's language for findings and select English or Simplified Chinese for the interface. Reuse the [bundled template](assets/report.html). Keep the filled report out of blind reviews.
+Default to an [offline interactive report](references/report.md) for every mode and recording-only reviews. From the installed skill folder, run `python3 scripts/replay.py --init RUN` once. Keep each recording and its scan under RUN, for example `RUN/phone/run.mp4` and `RUN/phone/scan/`. Fill in `RUN/report.json` as testing proceeds. Record UI operation, code verification and recording review on separate entries. In Ultra, record each role’s goal, outcome and assessment. Use the user's language for findings and select English or Simplified Chinese for the interface. Reuse the [bundled template](assets/report.html). Keep the filled report out of blind reviews.
 
 Run `python3 scripts/replay.py RUN` and `python3 scripts/replay.py --check RUN`. Check the tree, issue links, playback positions and evidence files. Link `RUN/replay.html` first and keep its attachments together unless the user requests another format. When there is no recording, attach screenshots or logs and document gaps. The scanner's per-clip `report.html` remains available separately.
 

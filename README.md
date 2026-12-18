@@ -35,8 +35,16 @@ For manual installation, download `software-testing.zip` from [Releases](https:/
 | Mode | When to use it | Example request |
 | --- | --- | --- |
 | **Lite** | Check a frequent task and its immediate branches after a change. | “Try editing a note, cancel halfway through, then reopen it.” |
-| **Full** · default | Test all reachable features from a user’s perspective, including gestures, settings, conditional actions and failure paths. | “Test the notes app before release. Look for actions that only appear after selecting multiple notes.” |
-| **Ultra** | Pursue a user’s goal before reading project history, then run Full and explore longer sessions. | “Start with no instructions. Find a way to organize research notes, switch apps mid-edit and resume.” |
+| **Full** · default | Go page by page through reachable controls, gestures, states and failure paths. | “Test the notes app before release. Look for actions that only appear after selecting multiple notes.” |
+| **Ultra** | Start from distinct user goals, run Full, then continue each role’s workflow across sessions. | “Start with no instructions. Find a way to organize research notes, switch apps mid-edit and resume.” |
+
+### Follow a role from first action to saved result
+
+![Three stages of an Ultra review. Page traversal exercises visible controls. Simulated roles return across sessions. Suggestions identify the impact, an acceptance check and replay evidence.](docs/role-review.png)
+
+Use the visible interface to verify what a user can do. Record internal calls and assertions as code verification. Full works through each page’s controls, hidden gestures and conditions before moving on. Ultra gives simulated roles different goals and constraints, then checks the saved outcome and related screens after interruptions and later sessions.
+
+The role review covers workflow, whether the app meets the goal and the information shown at each decision. Each suggestion records what the role expected, what happened, the cost to the user, a proposed change and an acceptance check. The report also records design worth keeping and links suggestions to the relevant moment or screenshot.
 
 ### Which branches would the agent test?
 
@@ -103,6 +111,7 @@ Each mode checks whether secondary screens and overlays match the product's desi
 | Bug report | Severity, build, shortest steps, expected and observed results, attempts and reproductions |
 | Coverage by device | Which paths passed, failed, were blocked or remain untested |
 | Evidence | Affected screen region, timestamps, frames and links to the supporting artifacts |
+| Ultra role review | Goal, saved outcome, design worth preserving, and suggestions with evidence and acceptance checks |
 | Retest history | With previous reports available, which issues are new, persistent, recurring or no longer reproducible |
 
 The agent checks its inventory against actual operations before reporting coverage. It saves progress outside the source tree so an interrupted run can resume.

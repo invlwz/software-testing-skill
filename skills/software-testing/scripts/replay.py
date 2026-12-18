@@ -18,8 +18,16 @@ MARKER = "<!-- BlinkQA:replay -->"
 TOKEN = "%%REPORT_JSON%%"
 STATES = ("Fail", "Review", "Blocked", "Partial", "Untested", "Pass")
 SEVERITY = ("High", "Medium", "Minor", "Low")
+METHODS = ("UI operation", "Code verification", "Recording review")
+PRIORITIES = ("High", "Medium", "Low")
+COVERAGE = ("Incomplete", "Complete")
 HISTORY = ("New", "Persistent", "Recurring", "Not reproduced", "Review")
 ZH = {
+    "UI operation": "界面实操",
+    "Code verification": "代码验证",
+    "Recording review": "录像审查",
+    "Incomplete": "未完成",
+    "Complete": "已完成",
     "Fail": "失败",
     "Review": "疑点",
     "Blocked": "受阻",
@@ -47,7 +55,13 @@ def localize(data):
     require(language in ("en", "zh-CN"), "language must be en or zh-CN")
     if language == "zh-CN":
         data["mode"] = ZH.get(data["mode"], data["mode"])
+        if "coverage" in data:
+            data["coverage"] = ZH[data["coverage"]]
         for test in data["tests"]:
+            if "method" in test:
+                test["method"] = ZH[test["method"]]
+            for suggestion in test.get("experience", {}).get("suggestions", []):
+                suggestion["priority"] = ZH[suggestion["priority"]]
             test["results"] = {
                 device: ZH[value] for device, value in test["results"].items()
             }
@@ -73,12 +87,14 @@ START = {
     "version": "",
     "date": date.today().isoformat(),
     "mode": "full",
+    "coverage": "Incomplete",
     "summary": "",
     "limits": "",
     "links": {},
     "videos": {},
     "tests": [
         {
+            "method": "",
             "group": "",
             "title": "",
             "scope": "",
@@ -302,7 +318,7 @@ class Batch:
             data,
             INPUT,
             "project platform version date mode summary",
-            "language limits environment review",
+            "language limits environment review coverage",
             "videos links tests",
         )
         require(data["mode"] in ("lite", "full", "ultra", "recording"), "Invalid mode")
@@ -330,6 +346,13 @@ class Batch:
                 text(v["reason"], key + ".reason")
         tests = data.get("tests")
         require(isinstance(tests, list) and tests, "Provide at least one test")
+        role_fields = {"role", "goal", "outcome", "experience"}
+        classified = "coverage" in data or any(
+            isinstance(test, dict) and (role_fields | {"method"}).intersection(test)
+            for test in tests
+        )
+        if classified:
+            require(data.get("coverage") in COVERAGE, "Specify coverage as Incomplete or Complete")
         ids = set()
         for i, test in enumerate(tests, 1):
             loc = f"tests[{i}]"
@@ -337,8 +360,8 @@ class Batch:
                 test,
                 loc,
                 "group title scope",
-                "note category description",
-                "results clips links issues",
+                "method role goal outcome note category description",
+                "results clips links issues experience",
             )
             states = test.get("results")
             require(
@@ -349,6 +372,20 @@ class Batch:
                 require(state in STATES, f"{loc} unknown result {state}")
             test["state"] = next(s for s in STATES if s in states.values())
             self.evidence(test, videos, loc)
+            if classified:
+                method = test.get("method")
+                require(method in METHODS, f"{loc} missing or invalid verification method")
+                require(data["mode"] != "recording" or method == "Recording review",
+                        f"{loc} recording-only reports require Recording review")
+                if method == "UI operation" and {"Pass", "Fail"}.intersection(states.values()):
+                    require(test["clips"] or test["links"], f"{loc} UI result missing evidence")
+                if role_fields.intersection(test):
+                    require(data["mode"] == "ultra" and method == "UI operation",
+                            f"{loc} role goals require an Ultra UI operation")
+                    for key in ("role", "goal", "outcome"):
+                        text(test.get(key), f"{loc}.{key}")
+                    if "experience" in test:
+                        self.role_review(test["experience"], videos, loc + ".experience")
             issues = test.setdefault("issues", [])
             require(isinstance(issues, list), f"{loc}.issues must be a list")
             for issue in issues:
@@ -371,7 +408,33 @@ class Batch:
                     issue["clips"] or issue["links"],
                     f"{code} missing evidence from this run",
                 )
+        if data.get("coverage") == "Complete":
+            require(all(set(test["results"].values()) <= {"Pass", "Fail"} for test in tests),
+                    "Coverage is incomplete while tests have unresolved results")
+            if data["mode"] != "recording":
+                require(any(test["method"] == "UI operation" for test in tests),
+                        "Live testing requires UI operations to claim complete coverage")
+            if data["mode"] == "ultra":
+                roles = [test for test in tests if "role" in test]
+                require(len({test["role"].strip().casefold() for test in roles}) >= 2,
+                        "Ultra requires at least two distinct roles")
+                require(all("experience" in test for test in roles),
+                        "Every role goal requires an experience review")
         return data
+
+    def role_review(self, review, videos, loc):
+        fields(review, loc, "reflection", "reason", "suggestions")
+        suggestions = review.get("suggestions")
+        require(isinstance(suggestions, list), f"{loc}.suggestions must be a list")
+        require(suggestions or review.get("reason", "").strip(),
+                f"{loc} missing reason for keeping the current design")
+        for i, suggestion in enumerate(suggestions, 1):
+            where = f"{loc}.suggestions[{i}]"
+            fields(suggestion, where, "area priority expected observed impact proposal verify",
+                   structured="links clips")
+            require(suggestion["priority"] in PRIORITIES, f"{where} invalid priority")
+            self.evidence(suggestion, videos, where)
+            require(suggestion["clips"] or suggestion["links"], f"{where} missing evidence")
 
     def evidence(self, item, videos, loc):
         self.links(item)

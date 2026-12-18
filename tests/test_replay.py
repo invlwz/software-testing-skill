@@ -25,6 +25,8 @@ class ReplayTest(unittest.TestCase):
             project="Notes", platform="Web", version="1", summary="Checked"
         )
         self.test = self.data["tests"][0]
+        self.assertEqual(self.data.pop("coverage"), "Incomplete")
+        self.assertEqual(self.test.pop("method"), "")
         self.test.update(group="Editor", title="Open", scope="Open editor")
 
     def save(self):
@@ -96,6 +98,71 @@ class ReplayTest(unittest.TestCase):
             }
         ]
         with self.assertRaisesRegex(ValueError, "missing evidence"):
+            self.render()
+
+    def test_classified_coverage(self):
+        self.data["coverage"] = "Complete"
+        self.test.update(method="Code verification", results={"Simulator": "Pass"})
+        with self.assertRaisesRegex(ValueError, "requires UI operations"):
+            self.render()
+        self.test["method"] = "UI operation"
+        with self.assertRaisesRegex(ValueError, "UI result missing evidence"):
+            self.render()
+        (self.run_dir / "capture.txt").write_text("Isolated test evidence")
+        self.test["links"] = {"Capture": "capture.txt"}
+        self.data["tests"].append(
+            dict(self.test, method="Code verification", results={"Local": "Untested"})
+        )
+        with self.assertRaisesRegex(ValueError, "unresolved"):
+            self.render()
+        self.data["coverage"] = "Incomplete"
+        self.data["language"] = "zh-CN"
+        _, data = self.render()
+        self.assertEqual(data["coverage"], "未完成")
+        self.assertEqual([t["method"] for t in data["tests"]], ["界面实操", "代码验证"])
+
+    def test_ultra_review_requires_distinct_goals_and_evidence(self):
+        self.data.update(mode="ultra", coverage="Complete")
+        (self.run_dir / "capture.txt").write_text("Isolated test evidence")
+        (self.run_dir / "role.mp4").write_bytes(b"placeholder for validation")
+        self.data["videos"] = {"role": {
+            "file": "role.mp4", "title": "Preview", "device": "Simulator",
+            "reason": "Scan unavailable", "seconds": 3,
+        }}
+        idea = dict(
+            area="Preview", priority="High", expected="Tuesday", observed="Monday",
+            impact="Extra steps", proposal="Show destination date", verify="Preview Tuesday",
+            clips=[{"video": "role", "at": 2, "label": "Observe preview"}],
+        )
+        self.test.update(
+            method="UI operation", role="Student", goal="Plan tomorrow", outcome="Dates checked",
+            results={"Simulator": "Pass"}, links={"Capture": "capture.txt"},
+            experience={"reflection": "Keep batch editing", "suggestions": [idea]},
+        )
+        other = dict(self.test, role="student", goal="Find next item")
+        other.pop("experience")
+        self.data["tests"].append(other)
+        with self.assertRaisesRegex(ValueError, "two distinct roles"):
+            self.render()
+        other["role"] = "Coordinator"
+        with self.assertRaisesRegex(ValueError, "requires an experience review"):
+            self.render()
+        other["experience"] = {
+            "reflection": "Meeting remained fixed", "suggestions": [],
+            "reason": "Verified the calendar after applying the schedule",
+        }
+        self.data["language"] = "zh-CN"
+        html, data = self.render()
+        self.assertIn("验收条件", html)
+        self.assertEqual(data["tests"][0]["issues"], [])
+        evidence = data["tests"][0]["experience"]["suggestions"][0]
+        self.assertEqual(evidence["clips"][0]["at"], 2)
+        self.assertEqual(evidence["priority"], "高")
+        idea["verify"] = ""
+        with self.assertRaisesRegex(ValueError, "verify"):
+            self.render()
+        idea.update(verify="Preview Tuesday", clips=[])
+        with self.assertRaisesRegex(ValueError, "suggestions.*missing evidence"):
             self.render()
 
     def test_public_scan_and_interactive_report(self):
