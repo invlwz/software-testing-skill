@@ -9,6 +9,9 @@ permissions:
 jobs:
   record:
     if: github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner && startsWith(github.event.comment.body, '/review ')
+    concurrency:
+      group: review-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -34,6 +37,16 @@ jobs:
           pr = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/pulls/{number}"]))
           if pr["state"] != "open" or pr["head"]["sha"] != sha:
               raise SystemExit("Closed PR or stale review. Review the latest commit.")
+          # Reruns and queued events must never restore a superseded decision.
+          owner = event["repository"]["owner"]["login"]
+          pages = json.loads(subprocess.check_output([
+              "gh", "api", "--paginate", "--slurp",
+              f"repos/{repo}/issues/{number}/comments?per_page=100"]))
+          decisions = [c for page in pages for c in page if c["user"]["login"] == owner
+                       and re.match(rf"^/review (PASS|BLOCK) {sha}[ \t\r]*$", c["body"] or "", re.M)]
+          latest = max(decisions, key=lambda c: c["id"], default=None)
+          if not latest or latest["id"] != comment["id"] or latest["body"] != comment["body"]:
+              raise SystemExit("Superseded or edited decision. Use a new comment.")
           state = "success" if result == "PASS" else "failure"
           subprocess.run(["gh", "api", "--silent", f"repos/{repo}/statuses/{sha}",
                           "-f", f"state={state}", "-f", "context=review/evidence",
