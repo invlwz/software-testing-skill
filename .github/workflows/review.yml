@@ -11,7 +11,7 @@ jobs:
     if: github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner && startsWith(github.event.comment.body, '/review ')
     concurrency:
       group: review-${{ github.event.issue.number }}
-      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
