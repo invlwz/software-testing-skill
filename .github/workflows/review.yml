@@ -1,0 +1,42 @@
+name: Record independent review
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  pull-requests: read
+  statuses: write
+
+jobs:
+  record:
+    if: github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner && startsWith(github.event.comment.body, '/review ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Never check out or run PR code with this token.
+      - name: Bind the maintainer's evidence to the reviewed revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          repo = os.environ["GITHUB_REPOSITORY"]
+          comment = event["comment"]
+          lines = comment["body"].strip().splitlines()
+          match = re.fullmatch(r"/review (PASS|BLOCK) ([0-9a-f]{40})", lines[0])
+          if not match or not all(any(line.startswith(key) and line[len(key):].strip()
+                                      for line in lines[1:]) for key in ("Review:", "QA:")):
+              raise SystemExit("Expected /review PASS|BLOCK <full SHA>, then Review: and QA: lines")
+          result, sha = match.groups()
+          number = event["issue"]["number"]
+          pr = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/pulls/{number}"]))
+          if pr["state"] != "open" or pr["head"]["sha"] != sha:
+              raise SystemExit("Closed PR or stale review. Review the latest commit.")
+          state = "success" if result == "PASS" else "failure"
+          subprocess.run(["gh", "api", "--silent", f"repos/{repo}/statuses/{sha}",
+                          "-f", f"state={state}", "-f", "context=review/evidence",
+                          "-f", f"description=PR #{number}: maintainer recorded {result}",
+                          "-f", "target_url=" + comment["html_url"]], check=True)
+          PY
