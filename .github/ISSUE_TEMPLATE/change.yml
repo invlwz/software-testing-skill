@@ -1,0 +1,17 @@
+name: Change request
+description: Propose a workflow, reporting or tooling improvement.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: User goal and current limitation
+      description: Use a fictional scenario. Keep private data and reports out of public issues.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Expected behavior and acceptance checks
+      description: Include a case where the existing behavior should stay the same.
+    validations:
+      required: true

@@ -1,0 +1,55 @@
+name: Record independent review
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  pull-requests: read
+  statuses: write
+
+jobs:
+  record:
+    if: github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner && startsWith(github.event.comment.body, '/review ')
+    concurrency:
+      group: review-${{ github.event.issue.number }}
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Never check out or run PR code with this token.
+      - name: Bind the maintainer's evidence to the reviewed revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          repo = os.environ["GITHUB_REPOSITORY"]
+          comment = event["comment"]
+          lines = comment["body"].strip().splitlines()
+          match = re.fullmatch(r"/review (PASS|BLOCK) ([0-9a-f]{40})", lines[0])
+          if not match or not all(any(line.startswith(key) and line[len(key):].strip()
+                                      for line in lines[1:]) for key in ("Review:", "QA:")):
+              raise SystemExit("Expected /review PASS|BLOCK <full SHA>, then Review: and QA: lines")
+          result, sha = match.groups()
+          number = event["issue"]["number"]
+          pr = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/pulls/{number}"]))
+          if pr["state"] != "open" or pr["head"]["sha"] != sha:
+              raise SystemExit("Closed PR or stale review. Review the latest commit.")
+          # Reruns and queued events must never restore a superseded decision.
+          owner = event["repository"]["owner"]["login"]
+          pages = json.loads(subprocess.check_output([
+              "gh", "api", "--paginate", "--slurp",
+              f"repos/{repo}/issues/{number}/comments?per_page=100"]))
+          decisions = [c for page in pages for c in page if c["user"]["login"] == owner
+                       and re.match(rf"^/review (PASS|BLOCK) {sha}[ \t\r]*$", c["body"] or "", re.M)]
+          latest = max(decisions, key=lambda c: c["id"], default=None)
+          if not latest or latest["id"] != comment["id"] or latest["body"] != comment["body"]:
+              raise SystemExit("Superseded or edited decision. Use a new comment.")
+          state = "success" if result == "PASS" else "failure"
+          subprocess.run(["gh", "api", "--silent", f"repos/{repo}/statuses/{sha}",
+                          "-f", f"state={state}", "-f", "context=review/evidence",
+                          "-f", f"description=PR #{number}: maintainer recorded {result}",
+                          "-f", "target_url=" + comment["html_url"]], check=True)
+          PY
