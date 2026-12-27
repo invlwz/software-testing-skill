@@ -1,37 +1,35 @@
 # Contributing to BlinkQA
 
-Small, reproducible examples are especially useful. A transition that looks wrong and a similar one that should pass make a good pair.
+A small, reproducible example helps us diagnose a missed transition, false alarm or workflow problem. Use synthetic data. Remove private reports, customer footage, personal paths, credentials and screen content from examples, logs and screenshots.
 
-1. Use fictional data. Do not post customer footage, tokens, personal paths or private reports in issues or pull requests.
-2. Give the expected behavior, actual result, action direction and relevant timestamps. Mention capture gaps and whether you observed the problem without recording.
-3. For a scanner change, add a regression test in `tests/` and explain which normal transitions could be affected. Preserve real presentation timestamps. Keep dependency versions in the script header and requirements file aligned.
+## Issues and pull requests
 
-Run from the repository root in an isolated Python 3.12 environment.
+A PR can stand alone. If a related issue exists, reference it with `Refs #123`. To report a problem, describe what you expected, what happened, the action direction and relevant timestamps. Mention recording gaps and whether the problem occurs without recording.
+
+Branch from the latest `main`. Keep each PR focused on one change. Open a draft while work is in progress, push follow-up commits to the same branch and update affected documentation. Explain the intended behavior, regression risk and how you checked it.
+
+## Verification
+
+Run the test suite from the repository root in an isolated Python 3.12 environment.
 
 ```sh
 python -m pip install -r skills/software-testing/scripts/requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-The tests use synthetic arrays and the committed slide, fade and rising player videos. The optional [fixture generator](examples/fixture.py) uses Pillow and PyAV. It replaces all three samples in your working copy when run directly. Do not commit unrelated changes to the encoded file.
+The tests use synthetic arrays and the committed slide, fade and rising player videos. The optional [fixture generator](examples/fixture.py) overwrites all three samples. Avoid unrelated changes to the encoded files.
 
-## Issues and branches
+| Change | What to check |
+|---|---|
+| Scanner | Add a regression in `tests/` and compare the failure with a similar normal transition. Preserve presentation timestamps. Keep dependency versions in the script header and requirements file aligned. |
+| Reports | Test playback, seeking and navigation. |
+| Exploration rules | Check a representative user journey and document coverage gaps. |
 
-Start a requested change without opening an issue. Reference an existing issue if relevant. Discuss new suggestions and unrelated findings in chat first. For deferred work, ask whether to open an issue and wait for confirmation unless the user already requested one. Include expected behavior, acceptance criteria and priority (P0–P3). No project board is required.
+Report checks that were skipped, blocked or not applicable. Resolve review threads, fix regressions and repeat affected checks after each change.
 
-Branch from the latest `main`. Use `codex/<topic>` or optionally `codex/<number>-<topic>` with an issue. Use separate worktrees for parallel changes. Update the relevant tests and docs. Commit only files for this change.
+## Maintainer checks
 
-## Checks and pull requests
-
-1. Run the regular tests above. For scanner changes, check both the failure and a similar normal transition. For reports, check playback and navigation. For exploration rules, test a representative user journey with the necessary permissions and document coverage gaps.
-2. Before invoking BlinkQA, explain the purpose, scope and recommended tier and obtain permission in chat. Routine unit tests and CI can run without this step.
-3. Open one draft PR for the change. Include the intended result, risks, verification and optionally `Refs #123` for an existing issue. Keep follow-up commits on that PR.
-4. Before requesting or launching an independent review, describe the scope and obtain separate permission in chat. Once authorized, have a separate reviewer check the latest diff against `origin/main`. Fix regressions, resolve review threads and repeat affected checks after changes.
-5. Respect advance permission for either activity within its stated scope for this task. Ask again if that scope changes. Report skipped or blocked checks and residual risks. Never mark an unperformed check as passed.
-
-## Review evidence and merge
-
-After checking independent review and QA evidence, the repository owner records the decision in a **new PR conversation comment**. Get the full commit ID with `gh pr view NUMBER --json headRefOid --jq .headRefOid`.
+An independent reviewer checks the latest diff against `origin/main`. After verifying the review and test evidence, the repository owner records the decision in a **new PR conversation comment**. Get the full head SHA with `gh pr view NUMBER --json headRefOid --jq .headRefOid`.
 
 ```text
 /review PASS <full 40-character head SHA>
@@ -39,6 +37,6 @@ Review: Reviewer, findings, fixes and remaining risks
 QA: Tests and results, hands-on evidence or why it does not apply
 ```
 
-Use `BLOCK` for unresolved findings. The workflow accepts new owner comments for the open PR's current head and records the result as `review/evidence`. It does not perform a review. New commits need fresh review and evidence. A skipped review cannot satisfy this check.
+Use `BLOCK` for unresolved findings. The [workflow](.github/workflows/review.yml) records the decision as `review/evidence`. It accepts a new owner comment for the current head of an open PR. A skipped review does not qualify for `PASS`. New commits need fresh review and evidence.
 
-Report the PR link, results, gaps and risks. Verify that the branch is up to date, discussions are resolved and both `scanner` and `review/evidence` pass on the latest commit. No GitHub approving review is required. **Wait for explicit maintainer authorization before squash merging.** Clean up the merged branch and any clean temporary worktree for the task. Close a related issue only when its full scope is complete. Releases are separate.
+Before squash merging, verify the branch is up to date, discussions are resolved, and [scanner](.github/workflows/check.yml) and `review/evidence` pass on the latest commit. The maintainer makes the final merge decision. Close a related issue only when its full scope is complete. Releases are separate.
