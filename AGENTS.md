@@ -1,9 +1,8 @@
 # BlinkQA repository collaboration
 
-These rules govern contributions to this repository. They do not change how the distributed skill works.
+These instructions apply to agents working on the repository. They do not change the distributed skill.
 
-- Start work when the user requests implementation. Clarify only material ambiguities, scope changes and blockers. Reuse a relevant issue if one exists. No project board or issue number is required.
-- Discuss suggestions and unrelated findings in chat. If the user defers work, ask whether to file an issue. File only on an explicit request or confirmation. Keep private data and conversation history off GitHub.
-- Fix regressions introduced by the change, run ordinary tests, update documentation and commit only the task's files. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for branches, PRs and checks.
-- Before invoking BlinkQA, explain the purpose, scope and proposed tier. Before starting an independent review, describe its scope. Obtain explicit permission for each in chat. Honor advance permission within its stated scope for this task. Ask again if the scope changes.
-- Record pending, skipped or blocked checks accurately. Report results, risks and the PR link. Merge only after the required checks pass and the maintainer explicitly authorizes the merge.
+- Start explicit implementation requests directly. Discuss new suggestions and unrelated findings in chat. If work is deferred, ask whether to file an issue. Only file one on request or confirmation. Reuse existing issues when relevant. No project board is required.
+- Clarify material ambiguities, scope changes and blockers. Use `codex/<topic>` or `codex/<number>-<topic>` with separate worktrees for parallel tasks. Fix regressions, run routine tests and commit only the task's changes and affected documentation. Keep private data and conversation history off GitHub.
+- Obtain separate permission in chat before invoking BlinkQA (purpose, scope and tier) and before starting independent review (scope and target). Honor advance permission within the stated scope of this task. Ask again if that scope expands. Routine unit tests and CI do not require either permission.
+- Follow [CONTRIBUTING.md](CONTRIBUTING.md) for PRs and checks. Report the PR link, results, risks and any missing checks. Never mark a skipped check as passed. Without independent review, leave the PR pending. Merge only when required checks pass and the maintainer explicitly authorizes the merge. Clean up the merged branch and its clean temporary worktree.
