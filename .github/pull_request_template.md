@@ -1,16 +1,14 @@
-## Related issue and intended result
+## Intended result and change
 
-Refs #
+<!-- Describe the expected behavior and what changed. If applicable, include Refs #123 for an existing issue. -->
 
-## Change and risk
+## Verification and risk
 
-<!-- What could regress? Which existing behavior should remain unchanged? -->
+<!-- Use only synthetic examples and sanitized evidence. Obtain separate permission in chat before invoking BlinkQA or starting independent review. -->
 
-## Verification
+- Regression tests and CI results
+- BlinkQA scope, tier and result, or pending permission, skipped or not applicable
+- Independent review of the latest commit, or pending permission or skipped
+- Remaining risks and untested paths
 
-<!-- List commands, results, hands-on evidence and untested paths. Use only synthetic data. -->
-
-- [ ] I checked for private details, credentials and personal file paths.
-- [ ] I added relevant regression coverage or explained why it does not apply.
-- [ ] The current revision has passed checks and independent review.
-- [ ] Review threads are resolved. The maintainer decides whether to merge.
+<!-- Skipped checks do not count as passed. Resolve discussions, verify scanner and review/evidence on the latest commit, and obtain explicit maintainer authorization before merging. -->

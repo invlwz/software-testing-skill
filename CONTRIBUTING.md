@@ -15,12 +15,23 @@ python -m unittest discover -s tests -v
 
 The tests use synthetic arrays and the committed slide, fade and rising player videos. The optional [fixture generator](examples/fixture.py) uses Pillow and PyAV. It replaces all three samples in your working copy when run directly. Do not commit unrelated changes to the encoded file.
 
-## Pull requests
+## Issues and branches
 
-1. Link a reproducible issue or change request. Branch from the latest `main` and open a draft PR for one change. Include the expected result, the risk and a test that would catch a regression.
-2. Run the tests above. The `scanner` check runs on pushes and pull requests. For scanner changes, exercise both the reported failure and a similar normal transition. For report changes, check playback and navigation. For exploration rules, try a representative user journey and record which paths remain untested.
-3. Ask a separate reviewer or a fresh Codex review session to inspect the diff against `origin/main`. Keep private reports local. Resolve all review threads. Repeat the review after code changes.
-4. After reading the independent review and checking the QA evidence, the repository owner records the decision in a **new PR conversation comment**. Get the full commit ID with `gh pr view NUMBER --json headRefOid --jq .headRefOid`.
+Start a requested change without opening an issue. Reference an existing issue if relevant. Discuss new suggestions and unrelated findings in chat first. For deferred work, ask whether to open an issue and wait for confirmation unless the user already requested one. Include expected behavior, acceptance criteria and priority (P0–P3). No project board is required.
+
+Branch from the latest `main`. Use `codex/<topic>` or optionally `codex/<number>-<topic>` with an issue. Use separate worktrees for parallel changes. Update the relevant tests and docs. Commit only files for this change.
+
+## Checks and pull requests
+
+1. Run the regular tests above. For scanner changes, check both the failure and a similar normal transition. For reports, check playback and navigation. For exploration rules, test a representative user journey with the necessary permissions and document coverage gaps.
+2. Before invoking BlinkQA, explain the purpose, scope and recommended tier and obtain permission in chat. Routine unit tests and CI can run without this step.
+3. Open one draft PR for the change. Include the intended result, risks, verification and optionally `Refs #123` for an existing issue. Keep follow-up commits on that PR.
+4. Before requesting or launching an independent review, describe the scope and obtain separate permission in chat. Once authorized, have a separate reviewer check the latest diff against `origin/main`. Fix regressions, resolve review threads and repeat affected checks after changes.
+5. Respect advance permission for either activity within its stated scope for this task. Ask again if that scope changes. Report skipped or blocked checks and residual risks. Never mark an unperformed check as passed.
+
+## Review evidence and merge
+
+After checking independent review and QA evidence, the repository owner records the decision in a **new PR conversation comment**. Get the full commit ID with `gh pr view NUMBER --json headRefOid --jq .headRefOid`.
 
 ```text
 /review PASS <full 40-character head SHA>
@@ -28,6 +39,6 @@ Review: Reviewer, findings, fixes and remaining risks
 QA: Tests and results, hands-on evidence or why it does not apply
 ```
 
-Use `BLOCK` in place of `PASS` for unresolved issues. The default-branch workflow accepts only new comments from the owner for the current open PR revision and links the `review/evidence` commit status to the comment. It records the decision and does not perform the review. New commits need new evidence.
+Use `BLOCK` for unresolved findings. The workflow accepts new owner comments for the open PR's current head and records the result as `review/evidence`. It does not perform a review. New commits need fresh review and evidence. A skipped review cannot satisfy this check.
 
-Branch policy requires a PR, zero approving reviews, passing checks, an up-to-date branch and resolved conversations. The maintainer makes the final merge decision. Use squash merge. Releases are separate.
+Report the PR link, results, gaps and risks. Verify that the branch is up to date, discussions are resolved and both `scanner` and `review/evidence` pass on the latest commit. No GitHub approving review is required. **Wait for explicit maintainer authorization before squash merging.** Clean up the merged branch and any clean temporary worktree for the task. Close a related issue only when its full scope is complete. Releases are separate.
