@@ -357,6 +357,62 @@ assert.equal(badge, 'Unscanned')
         with self.assertRaisesRegex(ValueError, "suggestions.*missing evidence"):
             self.render()
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js required for report navigation")
+    def test_ultra_groups_findings_and_keeps_evidence_targets(self):
+        self.data.update(mode="ultra", coverage="Incomplete", motion="on", target="simulated")
+        (self.run_dir / "clip.mp4").write_bytes(b"validation fixture")
+        (self.run_dir / "saved note.png").write_bytes(b"image fixture")
+        self.data["videos"] = {"demo": dict(file="clip.mp4", title="Demo", device="Web",
+                                            reason="Fixture", seconds=4)}
+        idea = dict(area="Edit", priority="High", expected="Save", observed="Menu",
+                    impact="Extra tap", proposal="Show save", verify="Save in one tap",
+                    links={"Menu": "saved note.png"})
+        strength = dict(area="Recovery", observed="Restored", benefit="No retyping",
+                        clips=[dict(video="demo", at=1, label="Restore")])
+        need = dict(idea, area="Schedule", clips=[dict(video="demo", at=3, label="Send")])
+        review = dict(reflection="Draft", strengths=[strength], suggestions=[idea], needs=[need])
+        self.test.update(role="Reader", goal="Send", outcome="Draft", method="UI operation",
+                         results={"Web": "Partial"}, experience=review, clips=["demo"])
+        for lang, labels in (("en", ["Design strengths", "Usability improvements", "Unmet needs"]),
+                             ("zh-CN", ["优秀设计", "体验改进", "未满足的需求"])):
+            self.data["language"] = lang
+            html, data = self.render()
+            self.assertNotIn("%%", html)
+            setup = html[html.index("function attachShortcuts"):html.index("issues.sort(")]
+            render = html[html.index("function roleReview("):html.index("function pathDetails(")]
+            subprocess.run(["node", "-", json.dumps(data), json.dumps(labels)], text=True,
+                           check=True, timeout=10, input="""
+const assert=require('node:assert/strict')
+const {tests,videos}=JSON.parse(process.argv[2]), labels=JSON.parse(process.argv[3])
+const headings=[], jumps=[], files=[], issues=[], shortcuts=[]
+const document={createTextNode:x=>x}
+function add(el,tag,value){if(tag==='h3')headings.push(value);return {append(){}}}
+function links(el,map){files.push(...Object.values(map))}
+function button(el,title,fn){fn()}
+function jumpTo(test,index){jumps.push(test.clips[index].at)}
+""" + setup + render + """
+roleReview({}, tests[0])
+assert.deepEqual(headings.slice(1),labels)
+assert.deepEqual(jumps,[1,3])
+assert.ok(files.includes('saved%20note.png'))
+""")
+            payload = data["tests"][0]["experience"]
+            self.assertEqual(payload["needs"][0]["priority"], "高" if lang == "zh-CN" else "High")
+        review.update(strengths=[dict(strength, benefit="")])
+        with self.assertRaisesRegex(ValueError, "benefit"):
+            self.render()
+        review.update(strengths=[dict(strength, clips=[])])
+        with self.assertRaisesRegex(ValueError, "missing evidence"):
+            self.render()
+        review.update(strengths=[], suggestions=[], needs=[dict(need, verify="")])
+        with self.assertRaisesRegex(ValueError, "verify"):
+            self.render()
+        review.update(needs=[], reason="No supported change")
+        self.render()
+        review.update(strengths=[strength])
+        del review["reason"]
+        self.render()
+
     def test_public_scan_and_interactive_report(self):
         example = (SKILL / "references/report.md").read_text(encoding="utf-8")
         self.data = json.loads(example.split("```json\n")[1].split("```")[0])

@@ -300,7 +300,9 @@ function attachShortcuts(item){
  item.clips.forEach((c,i)=>{if(c.quick)shortcuts.push({item,i,label:c.quick})})
 }
 for(const t of tests){
- for(const suggestion of t.experience?.suggestions||[])t.clips.push(...suggestion.clips)
+ for(const group of ['strengths','suggestions','needs']){
+  for(const item of t.experience?.[group]||[])t.clips.push(...item.clips)
+ }
  attachShortcuts(t)
  for(const issue of t.issues){
   issue.parent=t
@@ -508,19 +510,31 @@ function roleReview(parent,test){
  field(box,'%%role_goal%%',test.goal)
  field(box,'%%role_outcome%%',test.outcome)
  if(!test.experience)return
- const {reflection,reason,suggestions}=test.experience
+ const {reflection,reason,strengths,suggestions,needs}=test.experience
  field(box,'%%reflection%%',reflection)
  if(reason)field(box,'%%keep_reason%%',reason)
- for(const idea of suggestions){
-  const card=add(box,'article','','suggestion')
-  add(card,'h4',idea.area+' · '+'%%priority%% '+idea.priority)
-  for(const [label,value] of [
-   ['%%expected%%',idea.expected],['%%observed%%',idea.observed],['%%role_impact%%',idea.impact],
-   ['%%proposed_change%%',idea.proposal],['%%acceptance_check%%',idea.verify]
-  ])field(card,label,value)
-  const row=add(card,'div','','actions')
-  for(const clip of idea.clips)button(row,clip.label||videos[clip.video].title,()=>jumpTo(test,test.clips.indexOf(clip)))
-  links(row,idea.links)
+ const grouped=strengths!==undefined||needs!==undefined
+ for(const [label,items] of [
+  ['%%strengths%%',strengths],['%%improvements%%',suggestions],['%%needs%%',needs]
+ ]){
+  if(!items?.length)continue
+  if(grouped)add(box,'h3',label)
+  for(const idea of items){
+   const card=add(box,'article','','suggestion')
+   add(card,'h4',idea.area+(idea.priority?' · %%priority%% '+idea.priority:''))
+   if(idea.benefit){
+    field(card,'%%observed%%',idea.observed)
+    field(card,'%%benefit%%',idea.benefit)
+   }else{
+    for(const [name,value] of [
+     ['%%expected%%',idea.expected],['%%observed%%',idea.observed],['%%role_impact%%',idea.impact],
+     ['%%proposed_change%%',idea.proposal],['%%acceptance_check%%',idea.verify]
+    ])field(card,name,value)
+   }
+   const row=add(card,'div','','actions')
+   for(const clip of idea.clips)button(row,clip.label||videos[clip.video].title,()=>jumpTo(test,test.clips.indexOf(clip)))
+   links(row,idea.links)
+  }
  }
 }
 function pathDetails(el,item){

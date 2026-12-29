@@ -88,6 +88,35 @@ For each simulated role goal, use a UI test with `role`, `goal` and `outcome`. A
 }
 ```
 
+### Grouping Ultra findings
+
+Within each role goal, add `strengths` and `needs` beside `suggestions` in `experience`. Use strengths for a design worth retaining, suggestions for friction in an existing path and needs for a goal that lacks a path. Record broken behavior separately in `issues`. Each entry must link to a clip or local evidence. An unmet need uses the same fields as an improvement, including user cost, priority and an acceptance check.
+
+Use empty lists where appropriate. If all three are empty, explain the result in `reason`. Older reports with suggestions alone retain the original layout. Regenerate the HTML to show new categories.
+
+```json
+{
+  "reflection": "The reader recovered a draft but could not schedule its delivery.",
+  "strengths": [{
+    "area": "Recovery",
+    "observed": "The reopened draft retained its attachments.",
+    "benefit": "The reader could resume without searching for the files again.",
+    "links": {"Reopened draft": "shots/recovered.png"}
+  }],
+  "suggestions": [],
+  "needs": [{
+    "area": "Delivery",
+    "priority": "Medium",
+    "expected": "Send tomorrow morning.",
+    "observed": "The menu only offered immediate delivery.",
+    "impact": "The reader must return at the delivery time.",
+    "proposal": "Offer a delivery time in the send menu.",
+    "verify": "Schedule a draft, reopen it and confirm one pending delivery.",
+    "links": {"Send menu": "shots/send.png"}
+  }]
+}
+```
+
 ## Role paths with Motion off
 
 In each new role test, record key choices in order. The third tab groups steps by role and goal. Search for a choice, select its thumbnail to inspect the step, then enlarge the screen or move to an adjacent step. The tab count is the number of distinct roles. With Motion on or in a recording review, this tab remains Clips.
