@@ -27,8 +27,6 @@ def image(file, label):
 
 
 def build(out: Path, result, events):
-    with (out / "rhythm.csv").open(encoding="utf-8") as f:
-        timing = {int(r["id"]): r for r in csv.DictReader(f)}
     parts = [
         f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -40,6 +38,14 @@ def build(out: Path, result, events):
 Times start at the first displayed frame. An empty value means insufficient evidence.</p>
 <nav>"""
     ]
+    if gap := result.get("gap"):
+        parts.append(f'<strong>Unscanned frames {gap["first"]}–{gap["last"]} '
+                     f'({gap["cause"]} timestamp)</strong><a href="timestamps.csv">Source PTS</a>')
+        if not result["frames"]:
+            (out / "report.html").write_text("".join(parts) + "</nav></main>", encoding="utf-8")
+            return
+    with (out / "rhythm.csv").open(encoding="utf-8") as f:
+        timing = {int(r["id"]): r for r in csv.DictReader(f)}
     for key in ("events", "rhythm", "tracks", "frames"):
         parts.append(f'<a href="{key}.csv">{key}.csv</a>')
     parts.append("</nav>")

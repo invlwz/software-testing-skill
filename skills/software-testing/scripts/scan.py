@@ -238,7 +238,7 @@ def table(path, items, keys):
             )
 
 
-def decode(video, start=0, end=-1):
+def decode(video, start=0, end=-1, ledger=None):
     cmd = [
         sys.executable,
         str(Path(__file__).with_name("decode.py")),
@@ -246,6 +246,8 @@ def decode(video, start=0, end=-1):
         str(start),
         str(end),
     ]
+    if ledger is not None:
+        cmd.append(str(ledger))
     with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
         try:
             prev = -1
@@ -299,7 +301,8 @@ def plot(out, rows):
 def scan(video, out):
     t0 = time.monotonic()
     rows, gray, thumbs = [], [], []
-    for t, im in decode(video):
+    ledger = out / "timestamps.csv"
+    for t, im in decode(video, ledger=ledger):
         cur = cv.cvtColor(im, cv.COLOR_BGR2GRAY)
         if min(cur.shape) < 32:
             raise ValueError("Analysis requires at least 32 pixels on the shorter side")
@@ -312,7 +315,21 @@ def scan(video, out):
         thumbs.append(
             cv.resize(im, None, fx=0.69, fy=0.69, interpolation=cv.INTER_AREA)
         )
+    gap = None
+    if ledger.exists():
+        with ledger.open(newline="") as source:
+            stamps = list(csv.DictReader(source))
+        first = stamps[len(rows)]
+        cause = "missing" if not first["pts"] or not first["time_base"] else "backwards"
+        gap = dict(first=len(rows), last=len(stamps) - 1, cause=cause)
+        print(f"Partial scan: {cause} timestamp. Unscanned frames {len(rows)}–{len(stamps)-1}. "
+              f"Source PTS: {ledger}", file=sys.stderr)
     if not rows:
+        if gap:
+            result = dict(frames=0, events=0, gap=gap)
+            (out / "summary.json").write_text(json.dumps(result, indent=2))
+            report.build(out, result, [])
+            return 2
         raise ValueError("No frames")
     groups = detect(rows)
     events = []
@@ -361,12 +378,15 @@ def scan(video, out):
         analysis_height=gray[0].shape[0],
         elapsed_s=round(time.monotonic() - t0, 2),
     )
+    if gap:
+        result["gap"] = gap
     (out / "summary.json").write_text(json.dumps(result, indent=2))
     report.build(out, result, events)
     print(
         f"{len(rows)} frames · {len(events)} review intervals · {out / 'report.html'}",
         flush=True,
     )
+    return 2 if gap else 0
 
 
 def main():
@@ -385,8 +405,7 @@ def main():
     args.video = args.video.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     if not args.window:
-        scan(args.video, args.out)
-        return
+        return scan(args.video, args.out)
     start, end = args.window
     if not 0 <= start <= end:
         p.error("Invalid window")
@@ -411,4 +430,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
