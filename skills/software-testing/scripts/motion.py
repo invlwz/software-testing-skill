@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -11,7 +12,18 @@ def preference_file(project):
     root = Path(project).expanduser().resolve(strict=True)
     if not root.is_dir():
         raise ValueError("Use the project root directory")
-    key = hashlib.sha256(os.fsencode(os.path.normcase(root))).hexdigest()
+    if sys.platform == "darwin":
+        # resolve() can retain caller spelling on case- or normalization-insensitive volumes.
+        import fcntl
+
+        fd = os.open(root, getattr(os, "O_EVTONLY", os.O_RDONLY))
+        try:
+            path = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0]
+        finally:
+            os.close(fd)
+    else:
+        path = os.fsencode(os.path.normcase(root))
+    key = hashlib.sha256(path).hexdigest()
     return Path.home() / ".config" / "blinkqa" / "motion" / (key + ".txt")
 
 

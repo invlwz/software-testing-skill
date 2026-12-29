@@ -424,7 +424,7 @@ class Batch:
                 )
         roles = [test for test in tests if "role" in test]
         if mode in ROLE_MINIMUM and classified:
-            data["roleCount"] = len({" ".join(t["role"].split()).casefold() for t in roles})
+            data["roleCount"] = len({"".join(t["role"].split()).casefold() for t in roles})
             data["roleMinimum"] = ROLE_MINIMUM[mode]
         if data.get("coverage") == "Complete":
             require(all(set(test["results"].values()) <= {"Pass", "Fail"} for test in tests),

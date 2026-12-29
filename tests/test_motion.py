@@ -55,6 +55,24 @@ class MotionTest(unittest.TestCase):
         self.assertEqual(preference("--clear"), "ask")
         self.assertEqual(list(self.project.iterdir()), [])
 
+    def test_preferences_follow_directory_identity(self):
+        for name, spelling in (("Notes", "notes"), ("Café", "Cafe\u0301")):
+            with self.subTest(spelling=spelling):
+                root = self.project / name
+                alias = self.project / spelling
+                root.mkdir()
+                alias.mkdir(exist_ok=True)
+                shared = root.samefile(alias)
+                self.assertEqual(self.cli("motion.py", alias, "--save", "on"), "on")
+                self.assertEqual(self.cli("motion.py", root), "on" if shared else "ask")
+                self.cli("motion.py", root, "--save", "off")
+                run = self.home / name
+                self.cli("replay.py", "--init", run, "--project-root", alias)
+                data = json.loads((run / "report.json").read_text())
+                self.assertEqual(data["motion"], "off" if shared else "on")
+                self.cli("motion.py", alias, "--clear")
+                self.assertEqual(self.cli("motion.py", root), "ask" if shared else "off")
+
     def test_choice_required_without_project_and_recording_exemption(self):
         folder = self.home / "recording"
         self.cli("replay.py", "--init", folder, success=False)

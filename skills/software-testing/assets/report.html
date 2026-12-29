@@ -338,7 +338,11 @@ function leaf(parent,item,fromMap=false){
  const caption=add(b,'span',item.title)
  let badge=item.state
  if(item.parent){add(caption,'small',item.id+' · '+item.parent.group);badge=item.severity}
- if(item.record){add(caption,'small',item.scope);badge=item.record.reason?'%%unscanned_alt%%':item.record.events.length+(d.events.length===1?' %%event%%':' %%events%%')}
+ if(item.record){
+  add(caption,'small',item.scope)
+  const {reason,events}=item.record
+  badge=reason?'%%unscanned_alt%%':events.length+(events.length===1?' %%event%%':' %%events%%')
+ }
  add(b,'i',badge,'statusText '+color)
  b.title=item.scope||item.actual
  b.setAttribute('aria-current',item===(current.parent||current))

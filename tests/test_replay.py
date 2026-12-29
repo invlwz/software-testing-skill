@@ -161,6 +161,45 @@ class ReplayTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, error):
                             self.render()
 
+    def test_role_spacing_does_not_create_extra_roles(self):
+        (self.run_dir / "log.txt").write_text("Save, then reopen")
+        self.test.update(method="UI operation", role="新用户", goal="Save", outcome="Stored",
+                         results={"Model": "Pass"}, links={"Log": "log.txt"},
+                         experience=dict(reflection="Clear", suggestions=[], reason="Saved"))
+        self.data.update(mode="lite", target="simulated", motion="off", coverage="Complete")
+        for name in ("新 用户", "新\u3000用\t户"):
+            with self.subTest(name=name):
+                self.data["tests"] = [self.test, dict(self.test, role=name, goal="Reopen")]
+                with self.assertRaisesRegex(ValueError, "2 distinct roles"):
+                    self.render()
+                self.data["coverage"] = "Incomplete"
+                _, partial = self.render()
+                self.assertEqual(partial["roleCount"], 1)
+                self.assertEqual(partial["tests"][1]["role"], name)
+                self.data["coverage"] = "Complete"
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js required to execute the report script")
+    def test_recording_badges_in_clips_view(self):
+        html, _ = self.render()
+        leaf = html[html.index("function leaf("):html.index("function groupTitle(")]
+        # Execute the rendered navigation row with minimal DOM helpers.
+        subprocess.run(["node", "-"], input=leaf + """
+const assert = require('node:assert/strict')
+const states = {}, current = {}
+const button = () => ({setAttribute(){}})
+let badge
+function add(parent, tag, text) {
+  if (tag === 'i') badge = text
+  return {}
+}
+for (const n of [0, 1, 2]) {
+  leaf({}, {record: {events: Array(n)}})
+  assert.equal(badge, n === 1 ? '1 event' : n + ' events')
+}
+leaf({}, {record: {reason: 'Unavailable', events: []}})
+assert.equal(badge, 'Unscanned')
+""", text=True, check=True, timeout=10)
+
     def test_motion_off_keeps_ui_failures_and_excludes_recording_review(self):
         self.data.update(mode="lite", coverage="Incomplete", motion="off", target="real")
         self.test.update(method="UI operation", results={"Phone": "Fail"})
