@@ -7,6 +7,7 @@ import math
 import os
 import re
 import tempfile
+import unicodedata
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
@@ -128,6 +129,13 @@ def pairs(entries):
 def text(val, field):
     require(isinstance(val, str) and val.strip(), f"{field} must be non-empty text")
     return val
+
+
+def role_key(name):
+    # Preserve the supplied display name while comparing equivalent spellings.
+    compact = "".join(name.split()).replace("\u200b", "").replace("\ufeff", "")
+    require(any(c.isprintable() for c in compact), "A role name needs visible text")
+    return unicodedata.normalize("NFC", compact.casefold())
 
 
 def number(val, field):
@@ -424,7 +432,7 @@ class Batch:
                 )
         roles = [test for test in tests if "role" in test]
         if mode in ROLE_MINIMUM and classified:
-            data["roleCount"] = len({"".join(t["role"].split()).casefold() for t in roles})
+            data["roleCount"] = len({role_key(t["role"]) for t in roles})
             data["roleMinimum"] = ROLE_MINIMUM[mode]
         if data.get("coverage") == "Complete":
             require(all(set(test["results"].values()) <= {"Pass", "Fail"} for test in tests),

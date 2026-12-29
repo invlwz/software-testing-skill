@@ -161,15 +161,20 @@ class ReplayTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, error):
                             self.render()
 
-    def test_role_spacing_does_not_create_extra_roles(self):
+    def test_equivalent_role_names_do_not_create_extra_roles(self):
         (self.run_dir / "log.txt").write_text("Save, then reopen")
         self.test.update(method="UI operation", role="新用户", goal="Save", outcome="Stored",
                          results={"Model": "Pass"}, links={"Log": "log.txt"},
                          experience=dict(reflection="Clear", suggestions=[], reason="Saved"))
         self.data.update(mode="lite", target="simulated", motion="off", coverage="Complete")
-        for name in ("新 用户", "新\u3000用\t户"):
+        for original, name in [
+            ("新用户", "新 用户"), ("新用户", "新\u3000用\t户"),
+            ("新用户", "新\u200b用户"), ("新用户", "\ufeff新用户"),
+            ("Ingénieur", "INGE\u0301NIEUR"),
+        ]:
             with self.subTest(name=name):
-                self.data["tests"] = [self.test, dict(self.test, role=name, goal="Reopen")]
+                self.data["tests"] = [dict(self.test, role=original),
+                                      dict(self.test, role=name, goal="Reopen")]
                 with self.assertRaisesRegex(ValueError, "2 distinct roles"):
                     self.render()
                 self.data["coverage"] = "Incomplete"
@@ -177,6 +182,12 @@ class ReplayTest(unittest.TestCase):
                 self.assertEqual(partial["roleCount"], 1)
                 self.assertEqual(partial["tests"][1]["role"], name)
                 self.data["coverage"] = "Complete"
+
+    def test_invisible_role_name_is_invalid(self):
+        self.data.update(mode="lite", target="real", motion="off", coverage="Incomplete")
+        self.test.update(method="UI operation", role="\u200b \ufeff", goal="Save", outcome="Pending")
+        with self.assertRaisesRegex(ValueError, "role name"):
+            self.render()
 
     @unittest.skipUnless(shutil.which("node"), "Node.js required to execute the report script")
     def test_recording_badges_in_clips_view(self):
