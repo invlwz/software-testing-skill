@@ -52,7 +52,7 @@ Motion adds recording, animation, transition and stutter checks. Without an expl
 
 Use the visible interface to verify what a user can do. Record internal calls and assertions as code verification. Full works through each page’s controls, hidden gestures and conditions before moving on. Ultra gives simulated roles different goals and constraints, then checks the saved outcome and related screens after interruptions and later sessions.
 
-The role review covers workflow, whether the app meets the goal and the information shown at each decision. Each suggestion records what the role expected, what happened, the cost to the user, a proposed change and an acceptance check. The report also records design worth keeping and links suggestions to the relevant moment or screenshot.
+The role review covers workflow, whether the app meets the goal and the information shown at each decision. Each suggestion records what the role expected, what happened, the cost to the user, a proposed change and an acceptance check. Ultra groups design strengths, usability improvements and unmet needs under each role goal. Each finding links to the relevant moment or screenshot.
 
 ### Which branches would the agent test?
 

@@ -65,8 +65,9 @@ def localize(data):
         for test in data["tests"]:
             if "method" in test:
                 test["method"] = ZH[test["method"]]
-            for suggestion in test.get("experience", {}).get("suggestions", []):
-                suggestion["priority"] = ZH[suggestion["priority"]]
+            for group in ("suggestions", "needs"):
+                for item in test.get("experience", {}).get(group, []):
+                    item["priority"] = ZH[item["priority"]]
             test["results"] = {
                 device: ZH[value] for device, value in test["results"].items()
             }
@@ -472,18 +473,23 @@ class Batch:
                 text(step["missing"], at + ".missing")
 
     def role_review(self, review, videos, loc):
-        fields(review, loc, "reflection", "reason", "suggestions")
-        suggestions = review.get("suggestions")
-        require(isinstance(suggestions, list), f"{loc}.suggestions must be a list")
-        require(suggestions or review.get("reason", "").strip(),
+        fields(review, loc, "reflection", "reason", "strengths suggestions needs")
+        for group in ("strengths", "suggestions", "needs"):
+            items = review.get(group, [] if group != "suggestions" else None)
+            require(isinstance(items, list), f"{loc}.{group} must be a list")
+            for i, item in enumerate(items, 1):
+                where = f"{loc}.{group}[{i}]"
+                if group == "strengths":
+                    fields(item, where, "area observed benefit", structured="links clips")
+                else:
+                    fields(item, where, "area priority expected observed impact proposal verify",
+                           structured="links clips")
+                    require(item["priority"] in PRIORITIES, f"{where} invalid priority")
+                self.evidence(item, videos, where)
+                require(item["clips"] or item["links"], f"{where} missing evidence")
+        require(any(review.get(key) for key in ("strengths", "suggestions", "needs"))
+                or review.get("reason", "").strip(),
                 f"{loc} missing reason for keeping the current design")
-        for i, suggestion in enumerate(suggestions, 1):
-            where = f"{loc}.suggestions[{i}]"
-            fields(suggestion, where, "area priority expected observed impact proposal verify",
-                   structured="links clips")
-            require(suggestion["priority"] in PRIORITIES, f"{where} invalid priority")
-            self.evidence(suggestion, videos, where)
-            require(suggestion["clips"] or suggestion["links"], f"{where} missing evidence")
 
     def evidence(self, item, videos, loc):
         self.links(item)
