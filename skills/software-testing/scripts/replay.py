@@ -11,6 +11,10 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
+import motion
+
+ROLE_MINIMUM = {"lite": 2, "full": 3, "ultra": 5}
+RECORDING = "recording"
 TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "report.html"
 INPUT = "report.json"
 OUTPUT = "replay.html"
@@ -318,17 +322,25 @@ class Batch:
             data,
             INPUT,
             "project platform version date mode summary",
-            "language limits environment review coverage",
+            "language limits environment review coverage motion target",
             "videos links tests",
         )
-        require(data["mode"] in ("lite", "full", "ultra", "recording"), "Invalid mode")
-        require(
-            not data.get("review") or data["mode"] == "ultra",
-            "Subjective review requires ultra mode",
-        )
+        mode = data["mode"]
+        require(mode in (*ROLE_MINIMUM, RECORDING), "Invalid mode")
+        require(not data.get("review") or mode in ROLE_MINIMUM,
+                "Role assessments require a live tier")
+        # Older archives lack both settings. Require them for new completion claims.
+        configured = "motion" in data or "target" in data
+        if mode == RECORDING:
+            require(not configured, "Recording-only reviews have no live settings")
+        elif configured or data.get("coverage") == "Complete":
+            require(data.get("motion") in ("on", "off"), "Specify Motion on or off")
+            require(data.get("target") in ("real", "simulated"), "Specify a real or simulated target")
+        motion_off = data.get("motion") == "off"
         self.links(data)
         videos = data.setdefault("videos", {})
         require(isinstance(videos, dict), "videos must be an object")
+        require(not motion_off or not videos, "Motion off excludes recordings")
         for key, v in videos.items():
             text(key, "clip key")
             fields(v, key, "title device", "file scan reason poster", "links seconds")
@@ -347,7 +359,7 @@ class Batch:
         tests = data.get("tests")
         require(isinstance(tests, list) and tests, "Provide at least one test")
         role_fields = {"role", "goal", "outcome", "experience"}
-        classified = "coverage" in data or any(
+        classified = configured or "coverage" in data or any(
             isinstance(test, dict) and (role_fields | {"method"}).intersection(test)
             for test in tests
         )
@@ -374,14 +386,16 @@ class Batch:
             self.evidence(test, videos, loc)
             if classified:
                 method = test.get("method")
+                require(not motion_off or method != "Recording review",
+                        f"{loc} Motion off excludes recording review")
                 require(method in METHODS, f"{loc} missing or invalid verification method")
-                require(data["mode"] != "recording" or method == "Recording review",
+                require(mode != RECORDING or method == "Recording review",
                         f"{loc} recording-only reports require Recording review")
                 if method == "UI operation" and {"Pass", "Fail"}.intersection(states.values()):
                     require(test["clips"] or test["links"], f"{loc} UI result missing evidence")
                 if role_fields.intersection(test):
-                    require(data["mode"] == "ultra" and method == "UI operation",
-                            f"{loc} role goals require an Ultra UI operation")
+                    require(mode in ROLE_MINIMUM and method == "UI operation",
+                            f"{loc} role goals require a UI operation")
                     for key in ("role", "goal", "outcome"):
                         text(test.get(key), f"{loc}.{key}")
                     if "experience" in test:
@@ -408,17 +422,20 @@ class Batch:
                     issue["clips"] or issue["links"],
                     f"{code} missing evidence from this run",
                 )
+        roles = [test for test in tests if "role" in test]
+        if mode in ROLE_MINIMUM and classified:
+            data["roleCount"] = len({" ".join(t["role"].split()).casefold() for t in roles})
+            data["roleMinimum"] = ROLE_MINIMUM[mode]
         if data.get("coverage") == "Complete":
             require(all(set(test["results"].values()) <= {"Pass", "Fail"} for test in tests),
                     "Coverage is incomplete while tests have unresolved results")
-            if data["mode"] != "recording":
+            if mode != RECORDING:
                 require(any(test["method"] == "UI operation" for test in tests),
                         "Live testing requires UI operations to claim complete coverage")
-            if data["mode"] == "ultra":
-                roles = [test for test in tests if "role" in test]
-                require(len({test["role"].strip().casefold() for test in roles}) >= 2,
-                        "Ultra requires at least two distinct roles")
-                require(all("experience" in test for test in roles),
+                minimum = ROLE_MINIMUM[mode]
+                require(data["roleCount"] >= minimum,
+                        f"{mode} requires at least {minimum} distinct roles")
+                require(all("experience" in t for t in roles),
                         "Every role goal requires an experience review")
         return data
 
@@ -460,11 +477,21 @@ class Batch:
             )
 
 
-def build(path, init=False, check=False):
+def build(path, init=False, check=False, *, mode=None, target=None, choice=None, project=None):
     if init:
+        mode = mode or "full"
+        start = dict(START, mode=mode)
+        if mode == RECORDING:
+            require(target is None and choice is None and project is None,
+                    "Recording-only reviews have no live settings")
+        else:
+            selected = motion.resolve(project, choice)
+            require(selected != "ask",
+                    "Ask about Motion before testing. Choose on or off once, or save on or off for this project.")
+            start.update(target=target or "real", motion=selected)
         path.mkdir(parents=True, exist_ok=True)
         with (path / INPUT).open("x", encoding="utf-8") as f:
-            json.dump(START, f, ensure_ascii=False, indent=2)
+            json.dump(start, f, ensure_ascii=False, indent=2)
             f.write("\n")
         print(path / INPUT)
         return
@@ -495,6 +522,11 @@ def build(path, init=False, check=False):
         finally:
             Path(tmp.name).unlink(missing_ok=True)
     tests, videos = data["tests"], data["videos"].values()
+    if data.get("motion") == "off":
+        print(f"{target}  {data['mode']}  {data['target']}  Motion off  "
+              f"roles={data['roleCount']}/{data['roleMinimum']}  "
+              f"tests={len(tests)}  issues={sum(len(t['issues']) for t in tests)}")
+        return
     print(
         f"{target}  tests={len(tests)}  issues={sum(len(t['issues']) for t in tests)}  "
         f"clips={len(videos)}  events={sum(len(v['events']) for v in videos)}  "
@@ -514,9 +546,16 @@ if __name__ == "__main__":
         action="store_true",
         help="verify the generated report and attachments without writing",
     )
+    parser.add_argument("--mode", choices=(*ROLE_MINIMUM, RECORDING))
+    parser.add_argument("--target", choices=("real", "simulated"))
+    parser.add_argument("--motion", choices=("on", "off"), help="override for this run only")
+    parser.add_argument("--project-root", type=Path, help="use the saved project choice")
     args = parser.parse_args()
+    if not args.init and any((args.mode, args.target, args.motion, args.project_root)):
+        parser.error("Run settings require --init")
     try:
-        build(args.batch.expanduser(), args.init, args.check)
+        build(args.batch.expanduser(), args.init, args.check, mode=args.mode,
+              target=args.target, choice=args.motion, project=args.project_root)
     except (
         ValueError,
         OSError,

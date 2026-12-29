@@ -28,15 +28,23 @@ For live testing, provide an isolated environment, test data and an authorized U
 
 For manual installation, download `software-testing.zip` from [Releases](https://github.com/invlwz/software-testing-skill/releases/latest) and place the entire extracted `software-testing` folder in your agent’s skills directory.
 
+## Choose the app and Motion
+
+All three tiers check bugs, static layout, saved state and workflow usability. Prefer the real app, including when external devices are simulated. A reconstructed interactive model can reveal usability problems but cannot verify the original implementation. Both targets can run headlessly where supported.
+
+Motion adds recording, animation, transition and stutter checks. Without an explicit choice or a saved project preference, the agent asks before testing. Choose **on once**, **off once**, **always on for this project** or **always off for this project**. One-time overrides leave saved settings intact. Ask the agent to clear a preference at any time. Settings live under `~/.config/blinkqa/motion/`, keyed by the resolved project root across platforms. Moving a project to a new root requires a fresh choice. Recording and input still require permission.
+
+> Run Full on the simulated app with Motion off this time. Check whether saving twice creates duplicate notes and whether a new user can recover from choosing the wrong folder.
+
 ## Choose how far to explore
 
 ![Lite covers frequent tasks, Full covers reachable workflows from a user’s perspective, and Ultra adds independent exploration and longer sessions.](docs/modes.png)
 
-| Mode | When to use it | Example request |
+| Mode and minimum roles | When to use it | Example request |
 | --- | --- | --- |
-| **Lite** | Check a frequent task and its immediate branches after a change. | “Try editing a note, cancel halfway through, then reopen it.” |
-| **Full** · default | Go page by page through reachable controls, gestures, states and failure paths. | “Test the notes app before release. Look for actions that only appear after selecting multiple notes.” |
-| **Ultra** | Start from distinct user goals, run Full, then continue each role’s workflow across sessions. | “Start with no instructions. Find a way to organize research notes, switch apps mid-edit and resume.” |
+| **Lite** · 2 | Check a frequent task and its immediate branches after a change. | “Try editing a note, cancel halfway through, then reopen it.” |
+| **Full** · default · 3 | Go page by page through reachable controls, gestures, states and failure paths. | “Test the notes app before release. Look for actions that only appear after selecting multiple notes.” |
+| **Ultra** · 5 | Start from distinct user goals, run Full, then continue each role’s workflow across sessions. | “Start with no instructions. Find a way to organize research notes, switch apps mid-edit and resume.” |
 
 ### Follow a role from first action to saved result
 
@@ -56,7 +64,7 @@ Every mode checks the outcome and the interaction itself. For a notes app, that 
 
 - **Stored state** — Does a canceled edit leak into search results? Does a saved change survive a restart?
 - **Layout and gestures** — Can you reach Save with the keyboard up and a long title? What happens if you reverse a swipe halfway through?
-- **Motion** — Do the backdrop and editor move together? On return, does the list fade in smoothly or appear all at once after a blank screen?
+- **With Motion on** — Do the backdrop and editor move together? On return, does the list fade in smoothly or appear all at once after a blank screen?
 
 ## Review a recording
 
@@ -104,14 +112,14 @@ The reviewer compares repeated interactions and explains intentional fades or cu
 
 The default [interactive report](skills/software-testing/references/report.md) connects the test tree, per-device results, issues, recordings and evidence. Playback starts at 0.25×, remembers your speed when storage is available and pauses after the selected action. Click or drag on Motion and Timeline to inspect frames. Hold Ctrl or Command and scroll to zoom the time axis.
 
-Each mode checks whether secondary screens and overlays match the product's design. For a mismatch, compare both screens side by side using the linked evidence. To confirm device stutter, repeat the action without recording and check platform timing data.
+Each mode checks whether secondary screens and overlays match the product's design. For a mismatch, compare both screens side by side using the linked evidence. With Motion on, to confirm device stutter, repeat the action without recording and check platform timing data.
 
 | Deliverable | What you can verify |
 | --- | --- |
 | Bug report | Severity, build, shortest steps, expected and observed results, attempts and reproductions |
 | Coverage by device | Which paths passed, failed, were blocked or remain untested |
 | Evidence | Affected screen region, timestamps, frames and links to the supporting artifacts |
-| Ultra role review | Goal, saved outcome, design worth preserving, and suggestions with evidence and acceptance checks |
+| Role review in every tier | Goal, saved outcome, design worth preserving, and suggestions with evidence and acceptance checks |
 | Retest history | With previous reports available, which issues are new, persistent, recurring or no longer reproducible |
 
 The agent checks its inventory against actual operations before reporting coverage. It saves progress outside the source tree so an interrupted run can resume.

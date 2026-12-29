@@ -19,11 +19,14 @@ class ReplayTest(unittest.TestCase):
         self.run_dir = Path(tmp.name)
         self.source = self.run_dir / "report.json"
         self.page = self.run_dir / "replay.html"
-        replay.build(self.run_dir, init=True)
+        replay.build(self.run_dir, init=True, choice="on")
         self.data = json.loads(self.source.read_text(encoding="utf-8"))
         self.data.update(
             project="Notes", platform="Web", version="1", summary="Checked"
         )
+        # Keep the legacy fixtures without coverage or live settings.
+        self.assertEqual(self.data.pop("motion"), "on")
+        self.assertEqual(self.data.pop("target"), "real")
         self.test = self.data["tests"][0]
         self.assertEqual(self.data.pop("coverage"), "Incomplete")
         self.assertEqual(self.test.pop("method"), "")
@@ -63,7 +66,7 @@ class ReplayTest(unittest.TestCase):
 
     def test_safe_regeneration(self):
         with self.assertRaises(FileExistsError):
-            replay.build(self.run_dir, init=True)
+            replay.build(self.run_dir, init=True, choice="on")
         self.render()
         self.test["scope"] = "Changed"
         self.save()
@@ -101,7 +104,7 @@ class ReplayTest(unittest.TestCase):
             self.render()
 
     def test_classified_coverage(self):
-        self.data["coverage"] = "Complete"
+        self.data.update(coverage="Complete", motion="off", target="real")
         self.test.update(method="Code verification", results={"Simulator": "Pass"})
         with self.assertRaisesRegex(ValueError, "requires UI operations"):
             self.render()
@@ -121,8 +124,84 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(data["coverage"], "未完成")
         self.assertEqual([t["method"] for t in data["tests"]], ["界面实操", "代码验证"])
 
-    def test_ultra_review_requires_distinct_goals_and_evidence(self):
-        self.data.update(mode="ultra", coverage="Complete")
+    def test_role_minimum_by_tier_and_motion(self):
+        (self.run_dir / "steps.txt").write_text("Opened, edited and reopened")
+        scenarios = [
+            ("New user", "Find Save"), ("Editor", "Undo an edit"),
+            ("Student", "Organize notes"), ("Writer", "Recover a draft"),
+            ("Reviewer", "Check the saved revision"),
+        ]
+        roles = [
+            dict(self.test, method="UI operation", role=name, goal=goal,
+                 outcome="Verified on return", results={"Model": "Pass"},
+                 links={"Steps": "steps.txt"},
+                 experience=dict(reflection=goal, suggestions=[], reason="Clear feedback"))
+            for name, goal in scenarios
+        ]
+        for mode, minimum in (("lite", 2), ("full", 3), ("ultra", 5)):
+            for motion in ("on", "off"):
+                with self.subTest(mode=mode, motion=motion):
+                    self.data.update(mode=mode, coverage="Complete", motion=motion,
+                                     target="simulated", review="Keep undo",
+                                     tests=roles[:minimum - 1] + [dict(roles[0], role=" new   USER ")])
+                    with self.assertRaisesRegex(ValueError, f"{minimum} distinct roles"):
+                        self.render()
+                    self.data["coverage"] = "Incomplete"
+                    _, partial = self.render()
+                    self.assertEqual(partial["roleCount"], minimum - 1)
+                    self.data.update(coverage="Complete", tests=roles[:minimum])
+                    _, data = self.render()
+                    self.assertEqual(data["roleMinimum"], minimum)
+                    self.assertEqual(data["roleCount"], minimum)
+                    for key, error in (("experience", "experience review"),
+                                       ("outcome", "outcome"), ("links", "missing evidence")):
+                        first = dict(roles[0])
+                        del first[key]
+                        self.data["tests"][0] = first
+                        with self.assertRaisesRegex(ValueError, error):
+                            self.render()
+
+    def test_motion_off_keeps_ui_failures_and_excludes_recording_review(self):
+        self.data.update(mode="lite", coverage="Incomplete", motion="off", target="real")
+        self.test.update(method="UI operation", results={"Phone": "Fail"})
+        (self.run_dir / "steps.txt").write_text("Repeated Save created two notes")
+        self.test["links"] = {"Steps": "steps.txt"}
+        self.test["issues"] = [dict(
+            id="QA-1", title="Duplicate", severity="High", history="New", steps="Save twice",
+            expected="One note", actual="Two notes", rate="1/1", links=self.test["links"]
+        )]
+        for lang, label in (("en", "Motion off"), ("zh-CN", "Motion 关闭")):
+            self.data["language"] = lang
+            html, data = self.render()
+            self.assertIn(label, html)
+            self.assertEqual(data["tests"][0]["issues"][0]["actual"], "Two notes")
+        self.data["videos"] = {"phone": {}}
+        with self.assertRaisesRegex(ValueError, "excludes recordings"):
+            self.render()
+        self.data["videos"] = {}
+        self.test["method"] = "Recording review"
+        with self.assertRaisesRegex(ValueError, "excludes recording review"):
+            self.render()
+        self.data["mode"] = "recording"
+        with self.assertRaisesRegex(ValueError, "no live settings"):
+            self.render()
+        del self.data["target"], self.data["motion"]
+        self.data["coverage"] = "Complete"
+        self.render()
+
+    def test_live_settings_are_paired(self):
+        self.data["target"] = "real"
+        with self.assertRaisesRegex(ValueError, "Specify Motion"):
+            self.render()
+        self.data.update(motion="on", target="headless")
+        with self.assertRaisesRegex(ValueError, "target"):
+            self.render()
+        self.data.update(target="real", mode="flow")
+        with self.assertRaisesRegex(ValueError, "Invalid mode"):
+            self.render()
+
+    def test_role_review_requires_distinct_goals_and_evidence(self):
+        self.data.update(mode="lite", coverage="Complete", motion="on", target="real")
         (self.run_dir / "capture.txt").write_text("Isolated test evidence")
         (self.run_dir / "role.mp4").write_bytes(b"placeholder for validation")
         self.data["videos"] = {"role": {
@@ -142,7 +221,7 @@ class ReplayTest(unittest.TestCase):
         other = dict(self.test, role="student", goal="Find next item")
         other.pop("experience")
         self.data["tests"].append(other)
-        with self.assertRaisesRegex(ValueError, "two distinct roles"):
+        with self.assertRaisesRegex(ValueError, "2 distinct roles"):
             self.render()
         other["role"] = "Coordinator"
         with self.assertRaisesRegex(ValueError, "requires an experience review"):

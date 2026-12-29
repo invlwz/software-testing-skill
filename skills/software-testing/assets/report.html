@@ -240,6 +240,12 @@ function svg(name){
 document.querySelectorAll('[data-icon]').forEach(e=>e.append(svg(e.dataset.icon)))
 
 const report=JSON.parse($('payload').textContent)
+const motionOff=report.motion==='off'
+const targetLabel=report.target==='simulated'?'%%simulated_app%%':'%%real_app%%'
+const scopeLabel=[report.mode]
+if(report.motion)scopeLabel.push(targetLabel,motionOff?'%%motion_off%%':'%%motion_on%%')
+if(report.roleMinimum)scopeLabel.push('%%roles%% '+report.roleCount+'/'+report.roleMinimum)
+const runLabel=scopeLabel.join(' · ')
 const {tests,videos}=report
 const states={'%%pass%%':'good','%%failed_status%%':'bad','%%partial%%':'part','%%review%%':'warn','%%blocked%%':'none','%%untested%%':'none'}
 const levels=['%%high%%','%%medium%%','%%minor%%','%%low%%']
@@ -477,6 +483,7 @@ function roleReview(parent,test){
 function details(item){
  const el=$('detail')
  el.replaceChildren()
+ if(report.motion)add(el,'p',runLabel,'muted')
  add(el,'div',item.parent?[item.id,item.history,'%%severity%% '+item.severity].join(' · '):
    (item.record?'%%recordings%%':'%%tests%%')+' / '+item.group,'crumb')
  const passed=item.results&&Object.values(item.results).every(s=>s==='%%pass%%')
@@ -539,13 +546,13 @@ function readReport(index){
  page.replaceChildren()
  $('readerTitle').textContent=index?'%%evidence%%':'%%report%%'
  add(page,'h2',report.project+' · '+report.platform+' '+report.version)
- add(page,'p',[report.date,report.mode,report.environment].filter(Boolean).join(' · '),'muted')
+ add(page,'p',[report.date,runLabel,report.environment].filter(Boolean).join(' · '),'muted')
  if(report.coverage)add(page,'p','%%coverage_status%% · '+report.coverage,'muted')
  add(page,'p',report.summary)
  if(report.limits)add(section(page,'%%limitations%%'),'p',report.limits)
  if(report.review)add(section(page,'%%notes%%'),'p',report.review)
  const n=movies.filter(m=>m.record.reason).length
- add(page,'p',tests.length+' %%tests_alt%% · '+issues.length+' %%issues%% · '+movies.length+' %%clips%% · '+n+' %%unscanned_alt_alt%%')
+ add(page,'p',tests.length+' %%tests_alt%% · '+issues.length+' %%issues%%'+(motionOff?'':' · '+movies.length+' %%clips%% · '+n+' %%unscanned_alt_alt%%'))
  links(add(page,'div','','actions'),report.links)
  for(const q of issues){
   const el=section(page,[q.id,q.category||q.parent.category,q.history,q.severity].filter(Boolean).join(' · '))
@@ -1214,7 +1221,9 @@ for(const {item,i,label} of shortcuts){
  })
 }
 $('jump').hidden=!shortcuts.length
-;['%%tests%%','%%issues_alt%%','%%clips_alt%%'].forEach((s,i)=>add(button($('modes'),s,()=>resetMode(i)),'small',sets[i].length))
+const tabs=['%%tests%%','%%issues_alt%%']
+if(!motionOff)tabs.push('%%clips_alt%%')
+tabs.forEach((s,i)=>add(button($('modes'),s,()=>resetMode(i)),'small',sets[i].length))
 $('summary').onclick=()=>readReport(false)
 $('index').onclick=()=>readReport(true)
 $('overview').onclick=overview
@@ -1229,7 +1238,8 @@ function layout(){
  if(!compact.matches)$('drawer').close()
  $(compact.matches?'drawer':'dock').append($('sidebar'))
 }
-document.title='%%test_replay%% · '+report.project+' '+report.platform
+if(motionOff)document.querySelector('h1 span').textContent='%%report%%'
+document.title=(motionOff?'%%report%%':'%%test_replay%%')+' · '+report.project+' '+report.platform
 $('project').textContent=report.project
 document.querySelector('.spec').textContent=[report.platform,report.version,report.mode].join(' · ')
 document.querySelector('time').textContent=report.date
