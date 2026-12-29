@@ -48,7 +48,7 @@ With Motion off, record each role’s key decisions in order as [decisions](refe
 2. Exercise controls and newly exposed branches. Try cancellation, retry, boundary inputs and invalid operations. For gestures and animations, pause mid-drag, reverse quickly and interrupt before completion.
 3. Verify return, re-entry, restart, related screens and stored results. Check short and long text, empty and large datasets, nested content, keyboard, orientation, resizing and different devices where relevant.
 4. Capture the first failure before retrying. Change one condition at a time, minimize steps, check related paths and count reproductions over attempts. Prioritize untested high-risk paths. Keep testing after finding a bug.
-5. Use one operator per device. Isolate devices and data. If Motion is on and stutter is suspected, repeat without recording and avoid competing workloads. Compare first and repeated runs against steady-state timings using platform frame or hitch metrics when available. Resume recording afterward.
+5. Use one operator per device. For authorized iOS simulator reuse, follow the [lease and recovery guide](references/simulator.md). Isolate devices and data. If Motion is on and stutter is suspected, repeat without recording and avoid competing workloads. Compare first and repeated runs against steady-state timings using platform frame or hitch metrics when available. Resume recording afterward.
 6. The lead reviewer owns the checklist and verifies the evidence. Independent reviewers may review recordings in parallel when authorized. Request another live run only for important unresolved cases after repeated attempts.
 
 ### Visual consistency in every mode
