@@ -77,6 +77,61 @@ class TestRecording(unittest.TestCase):
             timeout=90,
         )
 
+    def test_timestamp_reset_preserves_prefix_in_cli_and_replay(self):
+        # Concatenating identical transport streams resets the second segment's
+        # clock. Keep PyAV in its own process as in the production decoder.
+        self.video = self.out.parent / "run.ts"
+        subprocess.run([sys.executable, "-c", """
+import av, sys
+with av.open(sys.argv[1]) as src, av.open(sys.argv[2], "w", format="mpegts") as out:
+    stream = src.streams.video[0]
+    target = out.add_stream_from_template(stream)
+    for packet in src.demux(stream):
+        if packet.dts is not None:
+            packet.stream = target
+            out.mux(packet)
+""", str(root / "examples/flash.mp4"), str(self.video)], check=True)
+        segment = self.video.read_bytes()
+        self.video.write_bytes(segment * 2)
+        result = self.run_scan()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Unscanned frames 180–359", result.stderr)
+        self.assertIn("Unscanned frames 180–359", (self.out / "report.html").read_text())
+        self.assertEqual(self.video.read_bytes(), segment * 2)
+        with (self.out / "timestamps.csv").open() as f:
+            stamps = list(csv.DictReader(f))
+        self.assertEqual(len(stamps), 360)
+        self.assertEqual(stamps[180]["pts"], stamps[0]["pts"])
+        self.assertEqual(stamps[180]["scanned"], "0")
+        self.assertEqual(stamps[179]["scanned"], "1")
+        self.assertLess(int(stamps[180]["pts"]), int(stamps[179]["pts"]))
+
+        import replay
+        batch = self.out.parent
+        data = dict(project="Demo", platform="Web", version="1", date="2026-01-01",
+                    mode="recording", summary="Synthetic reset", coverage="Incomplete",
+                    videos={"demo": dict(file="run.ts", scan="review", device="Web", title="Demo")},
+                    tests=[dict(group="Review", title="Flash", scope="First segment",
+                                method="Recording review", results={"Web": "Partial"},
+                                clips=[dict(video="demo", event=1)])])
+        source = batch / "report.json"
+        source.write_text(json.dumps(data))
+        replay.build(batch)
+        replay.build(batch, check=True)
+        clip = replay.Batch(batch).load()["videos"]["demo"]
+        self.assertEqual(len(clip["frameTimes"]), 180)
+        self.assertAlmostEqual(clip["frameTimes"][90], 1.5)
+        self.assertEqual(clip["tables"]["PTS"], "review/timestamps.csv")
+        self.assertIn("#180–#359", clip["reason"])
+        data["coverage"] = "Complete"
+        data["tests"][0]["results"]["Web"] = "Pass"
+        source.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "Unscanned frames"):
+            replay.build(batch)
+        (self.out / "timestamps.csv").write_text("frame,pts,time_base,scanned\n")
+        with self.assertRaisesRegex(ValueError, "ledger mismatch"):
+            replay.build(batch)
+
     def test_demo(self):
         result = self.run_scan()
         self.assertEqual(result.returncode, 0, result.stderr)

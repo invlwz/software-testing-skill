@@ -315,8 +315,8 @@ for(const issue of issues){
  else shortcuts.push({item:issue,i:0,label:issue.id+' '+issue.title})
 }
 for(const [key,d] of Object.entries(videos)){
- movies.push({title:d.title,group:d.reason?'%%unscanned%%':'%%scanned%%',scope:[d.device,key,d.seconds==null?'':fmt(d.seconds)+' %%s%%'].filter(Boolean).join(' · '),
-              clips:[{video:key,at:0}],state:d.reason?'%%blocked%%':'%%pass%%',links:d.links,record:d})
+ movies.push({title:d.title,group:d.gap?'%%partial%%':d.reason?'%%unscanned%%':'%%scanned%%',scope:[d.device,key,d.gap?d.reason:d.seconds==null?'':fmt(d.seconds)+' %%s%%'].filter(Boolean).join(' · '),
+              clips:[{video:key,at:0}],state:d.gap?'%%partial%%':d.reason?'%%blocked%%':'%%pass%%',links:d.links,record:d})
 }
 const showPaths=motionOff||(!report.motion&&!movies.length&&['lite','full','ultra'].includes(report.mode))
 function rolePath(test){
@@ -363,7 +363,7 @@ function leaf(parent,item,fromMap=false){
  if(item.record){
   add(caption,'small',item.scope)
   const {reason,events}=item.record
-  badge=reason?'%%unscanned_alt%%':events.length+(events.length===1?' %%event%%':' %%events%%')
+  badge=item.record.gap?'%%partial%%':reason?'%%unscanned_alt%%':events.length+(events.length===1?' %%event%%':' %%events%%')
  }
  if(item.step){
   caption.prepend((item.index+1)+'. ')

@@ -75,7 +75,7 @@ def localize(data):
                 for key in ("severity", "history"):
                     issue[key] = ZH[issue[key]]
         for video in data["videos"].values():
-            video["tables"] = {ZH[k]: v for k, v in video["tables"].items()}
+            video["tables"] = {ZH.get(k, k): v for k, v in video["tables"].items()}
     labels = json.loads(TEMPLATE.with_name("labels.json").read_text(encoding="utf-8"))
 
     def translate(match):
@@ -200,6 +200,22 @@ class Batch:
 
         asset("summary.json")
         summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+        if "gap" in summary:
+            gap = summary["gap"]
+            first, last = gap["first"], gap["last"]
+            require(type(first) is int and type(last) is int and
+                    0 <= first <= last and first == summary["frames"] and
+                    gap["cause"] in ("missing", "backwards"), f"{name} invalid scan gap")
+            stamps = read("timestamps.csv")
+            require(len(stamps) == last + 1 and all(
+                row["frame"] == str(i) and row["scanned"] == str(int(i < first))
+                for i, row in enumerate(stamps)), f"{name} timestamp ledger mismatch")
+            video["gap"] = gap
+            video["reason"] = f'{gap["cause"]} PTS · #{first}–#{last}'
+            video["tables"]["PTS"] = asset("timestamps.csv")
+            if not first:
+                video.pop("seconds", None)
+                return
         video["seconds"] = number(summary["seconds"], name)
         rows, rhythm = read("events.csv"), read("rhythm.csv")
         times = {r["id"]: r for r in rhythm}
@@ -314,6 +330,7 @@ class Batch:
             video["events"].append(event)
         video["timeline"] = asset("timeline.png")
         video["tables"] = {
+            **video["tables"],
             "Regions": asset("rhythm.csv"),
             "Tracks": asset("tracks.csv"),
             "Events": asset("events.csv"),
@@ -441,6 +458,8 @@ class Batch:
             data["roleCount"] = len(groups)
             data["roleMinimum"] = ROLE_MINIMUM[mode]
         if data.get("coverage") == "Complete":
+            require(not any("gap" in v for v in videos.values()),
+                    "Unscanned frames require Incomplete coverage")
             require(all(set(test["results"].values()) <= {"Pass", "Fail"} for test in tests),
                     "Coverage is incomplete while tests have unresolved results")
             if mode != RECORDING:
