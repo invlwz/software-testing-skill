@@ -366,7 +366,7 @@ class Batch:
                 text(v["reason"], key + ".reason")
         tests = data.get("tests")
         require(isinstance(tests, list) and tests, "Provide at least one test")
-        role_fields = {"role", "goal", "outcome", "experience"}
+        role_fields = {"role", "goal", "outcome", "experience", "decisions"}
         classified = configured or "coverage" in data or any(
             isinstance(test, dict) and (role_fields | {"method"}).intersection(test)
             for test in tests
@@ -381,7 +381,7 @@ class Batch:
                 loc,
                 "group title scope",
                 "method role goal outcome note category description",
-                "results clips links issues experience",
+                "results clips links issues experience decisions",
             )
             states = test.get("results")
             require(
@@ -406,6 +406,8 @@ class Batch:
                             f"{loc} role goals require a UI operation")
                     for key in ("role", "goal", "outcome"):
                         text(test.get(key), f"{loc}.{key}")
+                    if "decisions" in test:
+                        self.decisions(test, loc)
                     if "experience" in test:
                         self.role_review(test["experience"], videos, loc + ".experience")
             issues = test.setdefault("issues", [])
@@ -432,7 +434,11 @@ class Batch:
                 )
         roles = [test for test in tests if "role" in test]
         if mode in ROLE_MINIMUM and classified:
-            data["roleCount"] = len({role_key(t["role"]) for t in roles})
+            groups = {}
+            for test in roles:
+                name = test["role"]
+                test["roleGroup"] = groups.setdefault(role_key(name), name)
+            data["roleCount"] = len(groups)
             data["roleMinimum"] = ROLE_MINIMUM[mode]
         if data.get("coverage") == "Complete":
             require(all(set(test["results"].values()) <= {"Pass", "Fail"} for test in tests),
@@ -446,6 +452,24 @@ class Batch:
                 require(all("experience" in t for t in roles),
                         "Every role goal requires an experience review")
         return data
+
+    @staticmethod
+    def decisions(test, loc):
+        steps = test["decisions"]
+        require(isinstance(steps, list) and steps, f"{loc}.decisions must be a non-empty list")
+        for i, step in enumerate(steps, 1):
+            at = f"{loc}.decisions[{i}]"
+            fields(step, at, "action reason result", "screen missing device")
+            if "device" in step or len(test["results"]) > 1:
+                require(step.get("device") in test["results"], f"{at} specify a tested device")
+            require(("screen" in step) != ("missing" in step),
+                    f"{at} provide either screen or missing")
+            if "screen" in step:
+                url = test["links"].get(step["screen"], "")
+                require(url.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".avif")),
+                        f"{at}.screen must name a still image in this test’s links")
+            else:
+                text(step["missing"], at + ".missing")
 
     def role_review(self, review, videos, loc):
         fields(review, loc, "reflection", "reason", "suggestions")

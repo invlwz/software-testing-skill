@@ -133,6 +133,15 @@ html[lang="zh-CN"] .finding dt::after{content:"："}
 html[lang="en"] #filterbar,html[lang="en"] #legend{flex-wrap:wrap}
 @media(max-width:760px){html[lang="en"] #list th{white-space:normal}html[lang="en"] #kinds{gap:1px;flex-wrap:wrap}}
 @media(max-width:430px){html[lang="en"] .finding{grid-template-columns:1fr;gap:3px}html[lang="en"] .finding dd{margin-bottom:6px}}
+#placeholder.singleShot{padding:10px;grid-template:100% / 100%}
+#placeholder.singleShot button{padding:0;min-height:0;cursor:zoom-in}
+#placeholder.singleShot img{width:100%;height:100%;max-height:100%}
+.pathGoal{margin:12px 8px 4px;font-size:12px;font-weight:650;line-height:1.55;overflow-wrap:anywhere}
+.leaf img{width:48px;height:42px;flex:none;object-fit:contain;border:1px solid var(--line);border-radius:5px;background:#f4f7f7}
+.stepNav{justify-content:space-between;color:var(--accent);font-size:13px;font-weight:600}
+.stepNav button:disabled{opacity:.4;cursor:default}
+.stepDetail{border-left:3px solid var(--accent);padding:1px 14px;margin:14px 0;background:var(--soft);border-radius:0 8px 8px 0}
+.stepDetail b{display:block;font-size:12px;color:var(--accent)}
 </style></head><body>
 <header>
 <button class="onlySmall square" id="showNav" aria-label="%%open_navigation%%"><span data-icon="menu"></span>%%tests%%</button>
@@ -309,17 +318,30 @@ for(const [key,d] of Object.entries(videos)){
  movies.push({title:d.title,group:d.reason?'%%unscanned%%':'%%scanned%%',scope:[d.device,key,d.seconds==null?'':fmt(d.seconds)+' %%s%%'].filter(Boolean).join(' · '),
               clips:[{video:key,at:0}],state:d.reason?'%%blocked%%':'%%pass%%',links:d.links,record:d})
 }
-const sets=[tests,issues,movies]
+const showPaths=motionOff||(!report.motion&&!movies.length&&['lite','full','ultra'].includes(report.mode))
+function rolePath(test){
+ const steps=test.decisions||[null]
+ return steps.map((step,index)=>({
+  sourceTest:test,step,index,group:test.roleGroup,title:step?step.action:test.title,
+  scope:test.goal,state:test.state,clips:[],
+  links:!step?test.links:step.screen?{[step.screen]:test.links[step.screen]}:{}
+ }))
+}
+const pathsByTest=new Map(showPaths?tests.filter(t=>t.role).map(t=>[t,rolePath(t)]):[])
+const pathRows=Array.from(pathsByTest.values()).flat()
+const roles=unique(pathRows.map(row=>row.group))
+const sets=[tests,issues,showPaths?pathRows:movies]
 const groups=unique(tests.map(t=>t.group))
 const initial=tests.find(t=>t.clips.some(c=>videos[c.video].poster))||tests.find(t=>t.clips.length)||tests[0]
-const opened=[new Set([initial.group,groups[0]]),new Set(issues.map(q=>q.group)),new Set(movies.map(m=>m.group))]
-const filters=[['%%all_results%%',...Object.keys(states)],['%%all_severities%%',...unique(issues.map(q=>q.severity))],['%%all_devices%%',...unique(movies.map(m=>m.record.device))]]
+const opened=[new Set([initial.group,groups[0]]),new Set(issues.map(q=>q.group)),new Set(sets[2].map(m=>m.group))]
+const filters=[['%%all_results%%',...Object.keys(states)],['%%all_severities%%',...unique(issues.map(q=>q.severity))],
+ showPaths?['%%all_roles%%',...roles]:['%%all_devices%%',...unique(movies.map(m=>m.record.device))]]
 let mode=0,current=initial,film=null,selected=null,kind=0
 function resetMode(value){
  mode=value
  Array.from($('modes').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
  $('query').value=''
- $('query').placeholder=['%%search_tests_or_issue_ids%%','%%search_issues%%','%%search_clips%%'][mode]
+ $('query').placeholder=['%%search_tests_or_issue_ids%%','%%search_issues%%',showPaths?'%%search_paths%%':'%%search_clips%%'][mode]
  $('filter').replaceChildren(...filters[mode].map((label,i)=>new Option(label,i)))
  drawTree()
 }
@@ -343,12 +365,21 @@ function leaf(parent,item,fromMap=false){
   const {reason,events}=item.record
   badge=reason?'%%unscanned_alt%%':events.length+(events.length===1?' %%event%%':' %%events%%')
  }
- add(b,'i',badge,'statusText '+color)
+ if(item.step){
+  caption.prepend((item.index+1)+'. ')
+  if(item.step.device)add(caption,'small',item.step.device)
+  if(item.step.screen){
+   const img=add(b,'img')
+   img.loading='lazy'
+   img.alt=item.step.screen
+   img.src=item.links[item.step.screen]
+  }else add(caption,'small','%%missing_screen%%')
+ }else add(b,'i',badge,'statusText '+color)
  b.title=item.scope||item.actual
  b.setAttribute('aria-current',item===(current.parent||current))
 }
 function groupTitle(parent,name,items,tab){
- icon(parent,['folder','pin','film'][tab],'sym')
+ icon(parent,['folder','pin',showPaths?'tree':'film'][tab],'sym')
  parent.append(document.createTextNode(name))
  add(parent,'small',items.length)
  if(tab===0){
@@ -361,9 +392,10 @@ function drawTree(){
  pane.replaceChildren()
  const rows=sets[mode].filter(t=>{
   const txt=[t.group,t.title,t.id,t.scope,t.note,t.category,t.description,t.actual,t.parent?.title,
+    t.sourceTest?.title,t.step?.reason,t.step?.result,t.step?.device,t.step?.screen,
     ...Object.keys(t.results||{}),...(t.issues||[]).flatMap(i=>[i.id,i.title,i.category])].join(' ').toLowerCase()
   return txt.includes(q)&&(!f||(mode===0?Object.values(t.results).includes(filters[mode][f]):
-    mode===1?t.severity===filters[mode][f]:t.record.device===filters[mode][f]))
+    mode===1?t.severity===filters[mode][f]:(showPaths?t.group:t.record.device)===filters[mode][f]))
  })
  const saved=opened[mode]
  for(const name of unique(rows.map(t=>t.group))){
@@ -374,21 +406,28 @@ function drawTree(){
   icon(header,'arr','arr')
   groupTitle(header,name,items,mode)
   const children=add(el,'div','','branch')
-  for(const item of items)leaf(children,item)
+  let previous
+  for(const item of items){
+   if(item.sourceTest&&item.sourceTest!==previous){
+    previous=item.sourceTest
+    add(children,'div',previous.goal,'pathGoal')
+   }
+   leaf(children,item)
+  }
   el.ontoggle=()=>{
     if(el.isConnected&&!q&&!f)saved[el.open?'add':'delete'](name)
     expandLabel()
   }
  }
- if(!rows.length)add(pane,'p',sets[mode].length?'%%no_matching_items%%':mode===1?'%%no_issues_recorded%%':'%%no_clips_see_the_test_tree%%','hint')
+ if(!rows.length)add(pane,'p',sets[mode].length?'%%no_matching_items%%':mode===1?'%%no_issues_recorded%%':showPaths?'%%no_paths%%':'%%no_clips_see_the_test_tree%%','hint')
  expandLabel()
  mark(false)
 }
 function mark(reveal){
- const wanted=mode===0?current.parent||current:current
+ const wanted=mode===0?current.parent||current.sourceTest||current:current
  const pane=$('tree')
  for(const b of pane.querySelectorAll('.leaf')){
-  const yes=mode===2?b.entry.record===film:b.entry===wanted
+  const yes=mode===2&&!showPaths?b.entry.record===film:b.entry===wanted
   b.setAttribute('aria-current',yes)
   if(yes&&reveal){
    b.closest('details').open=true
@@ -405,7 +444,7 @@ $('expand').onclick=()=>{
 }
 function jumpTo(item,index=0){
  if($('reader').open)$('reader').close()
- resetMode(item.parent?1:item.record?2:0)
+ resetMode(item.parent?1:item.record||item.sourceTest?2:0)
  choose(item,index)
 }
 function findingFields(test,entries,scope){
@@ -484,10 +523,49 @@ function roleReview(parent,test){
   links(row,idea.links)
  }
 }
+function pathDetails(el,item){
+ const {sourceTest:test,step,index}=item
+ add(el,'div',test.role+' · '+test.goal,'crumb pathGoal')
+ if(step){
+  const rows=pathsByTest.get(test)
+  const nav=add(el,'div','','actions stepNav')
+  function go(i){
+   if(!rows[i])return
+   if(mode!==2||!Array.from($('tree').querySelectorAll('.leaf')).some(b=>b.entry===rows[i]))resetMode(2)
+   choose(rows[i])
+  }
+  button(nav,'← %%previous_step%%',()=>go(index-1)).disabled=!index
+  add(nav,'span',(index+1)+' / '+rows.length)
+  button(nav,'%%next_step%% →',()=>go(index+1)).disabled=index===rows.length-1
+  add(el,'h2',step.action)
+  const box=add(el,'div','','stepDetail')
+  function field(label,value){
+   const line=add(box,'p')
+   add(line,'b',label)
+   line.append(document.createTextNode(value))
+  }
+  field('%%choice_reason%%',step.reason)
+  field('%%step_result%%',step.result)
+  if(step.missing)field('%%missing_screen%%',step.missing)
+  if(step.device)add(el,'p',step.device,'muted')
+ }else{
+  add(el,'h2',test.title)
+  add(el,'p','%%no_decisions%%','muted')
+  add(el,'p',test.scope,'scope')
+ }
+ add(el,'p','%%goal_result%% · '+test.outcome,'scope')
+ statuses(el,test)
+ const row=add(el,'div','','actions')
+ button(row,'↩ '+test.title,()=>jumpTo(test))
+ for(const q of test.issues)button(row,q.id+' '+q.title,()=>jumpTo(q),'qa')
+ links(row,item.links)
+}
 function details(item){
  const el=$('detail')
  el.replaceChildren()
  if(report.motion)add(el,'p',runLabel,'muted')
+ if(item.sourceTest)return pathDetails(el,item)
+ if(pathsByTest.has(item))button(add(el,'div','','actions'),'%%view_path%% →',()=>jumpTo(pathsByTest.get(item)[0]))
  add(el,'div',item.parent?[item.id,item.history,'%%severity%% '+item.severity].join(' · '):
    (item.record?'%%recordings%%':'%%tests%%')+' / '+item.group,'crumb')
  const passed=item.results&&Object.values(item.results).every(s=>s==='%%pass%%')
@@ -556,7 +634,7 @@ function readReport(index){
  if(report.limits)add(section(page,'%%limitations%%'),'p',report.limits)
  if(report.review)add(section(page,'%%notes%%'),'p',report.review)
  const n=movies.filter(m=>m.record.reason).length
- add(page,'p',tests.length+' %%tests_alt%% · '+issues.length+' %%issues%%'+(motionOff?'':' · '+movies.length+' %%clips%% · '+n+' %%unscanned_alt_alt%%'))
+ add(page,'p',tests.length+' %%tests_alt%% · '+issues.length+' %%issues%%'+(showPaths?'':' · '+movies.length+' %%clips%% · '+n+' %%unscanned_alt_alt%%'))
  links(add(page,'div','','actions'),report.links)
  for(const q of issues){
   const el=section(page,[q.id,q.category||q.parent.category,q.history,q.severity].filter(Boolean).join(' · '))
@@ -570,7 +648,9 @@ function readReport(index){
    button(el,t.title,()=>jumpTo(t),'item')
    statuses(el,t)
    if(!index){add(el,'p',t.scope);if(t.note)add(el,'p',t.note,'muted');roleReview(el,t)}
-   links(add(el,'div','','actions'),t.links)
+   const row=add(el,'div','','actions')
+   if(pathsByTest.has(t))button(row,'%%view_path%% →',()=>jumpTo(pathsByTest.get(t)[0]))
+   links(row,t.links)
   }
  }
  if(index)for(const m of movies){
@@ -1150,6 +1230,7 @@ function loadClip(index,play){
  film=clip?videos[clip.video]:null
  const panel=$('placeholder')
  panel.replaceChildren()
+ panel.classList.toggle('singleShot',!!current.step)
  const shots=Object.entries(current.links).filter(([label,url])=>imageFile(url))
  $('workspace').classList.toggle('noMedia',!film&&!shots.length)
  $('analysis').hidden=true
@@ -1164,8 +1245,14 @@ function loadClip(index,play){
   if(shots.length){
    const open=button(panel,'',()=>zoom(img.src,img.alt))
    const img=add(open,'img')
-   const row=add(panel,'div','','actions')
-   for(const [label,url] of shots)button(row,label,()=>{img.src=url;img.alt=label},'footlink')
+   if(current.step){
+    img.onload=()=>{
+     if(img.isConnected)$('workspace').classList.toggle('landscape',img.naturalWidth>img.naturalHeight)
+    }
+   }else{
+    const row=add(panel,'div','','actions')
+    for(const [label,url] of shots)button(row,label,()=>{img.src=url;img.alt=label},'footlink')
+   }
    img.src=shots[0][1];img.alt=shots[0][0]
   }
   return
@@ -1226,8 +1313,17 @@ for(const {item,i,label} of shortcuts){
 }
 $('jump').hidden=!shortcuts.length
 const tabs=['%%tests%%','%%issues_alt%%']
-if(!motionOff)tabs.push('%%clips_alt%%')
-tabs.forEach((s,i)=>add(button($('modes'),s,()=>resetMode(i)),'small',sets[i].length))
+tabs.push(showPaths?'%%journeys%%':'%%clips_alt%%')
+tabs.forEach((label,i)=>{
+ const isPathTab=i===2&&showPaths
+ const tab=button($('modes'),label,()=>{
+  resetMode(i)
+  if(isPathTab&&pathRows.length&&!current.sourceTest&&!$('drawer').open){
+   choose((pathsByTest.get(current.parent||current)||pathRows)[0])
+  }
+ })
+ add(tab,'small',isPathTab?roles.length:sets[i].length)
+})
 $('summary').onclick=()=>readReport(false)
 $('index').onclick=()=>readReport(true)
 $('overview').onclick=overview
