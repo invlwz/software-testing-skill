@@ -1,4 +1,9 @@
 {
+  "real_app": {"en": "Real app", "zh-CN": "真实应用"},
+  "simulated_app": {"en": "Simulated app", "zh-CN": "模拟应用"},
+  "motion_on": {"en": "Motion on", "zh-CN": "Motion 开启"},
+  "motion_off": {"en": "Motion off", "zh-CN": "Motion 关闭"},
+  "roles": {"en": "Roles", "zh-CN": "角色"},
   "verification_method": {"en": "Verification method", "zh-CN": "验证方式"},
   "role_review": {"en": "Role experience", "zh-CN": "角色体验"},
   "role_goal": {"en": "Goal", "zh-CN": "目标"},

@@ -2,8 +2,8 @@
 
 Run these commands from the installed `software-testing` directory. The report builder uses only Python 3.9+ and its standard library. A [recording scan](../scripts/guide.md) needs its own dependencies.
 
-1. Run `python3 scripts/replay.py --init RUN` once for a new run outside the source tree. Replace RUN with the run directory in every command.
-2. Keep approved evidence in that directory. For example, put a clip in `RUN/phone/run.mp4` and run `uv run scripts/scan.py RUN/phone/run.mp4 RUN/phone/scan`. Use one new scan directory per clip.
+1. Initialize once outside the source tree after resolving Motion. For example, for a one-time opt-out use `python3 scripts/replay.py --init --mode full --target real --motion off RUN`. Replace RUN with the run directory. To read a saved choice, replace `--motion off` with `--project-root ROOT`. A one-time choice overrides a saved preference. With no choice, initialization stops so you can ask. For an existing recording alone use `python3 scripts/replay.py --init --mode recording RUN` without live settings.
+2. Keep approved evidence in that directory. With Motion off, attach screenshots or step logs using `links` and skip all video steps. Otherwise put a clip in `RUN/phone/run.mp4` and run `uv run scripts/scan.py RUN/phone/run.mp4 RUN/phone/scan`. Use one new scan directory per clip.
 3. Fill in `RUN/report.json` as tests proceed. Run `python3 scripts/replay.py RUN` to build or refresh the report. Run `python3 scripts/replay.py --check RUN` to verify the current data, template and linked assets.
 4. Open `RUN/replay.html` locally and check the tree, per-device results, replay points, attachments and limitations. Keep the folder together. Deliver the report after independent reviews are complete. Keep private recordings and logs out of public repositories.
 
@@ -18,6 +18,8 @@ This example assumes the clip and scan above exist. Replace each observation wit
   "platform": "Mobile",
   "version": "1.0 (8)",
   "mode": "full",
+  "target": "real",
+  "motion": "on",
   "coverage": "Incomplete",
   "date": "2026-01-02",
   "environment": "Isolated simulator",
@@ -52,17 +54,18 @@ This example assumes the clip and scan above exist. Replace each observation wit
 
 ## Fields
 
-- Use UTF-8 JSON. Set `language` to `en` (default) or `zh-CN`. Keep field names and controlled values in English in both modes. Write free text in the user's language. Use `lite`, `full`, `ultra` or `recording` for `mode`. Supply project, platform, version, date, summary and at least one test. Give environment and limits when applicable. Use Ultra’s optional `review` to summarize patterns or conflicts across roles.
-- New reports set `coverage` to `Incomplete` or `Complete`. Label each test with `method` set to `UI operation`, `Code verification` or `Recording review`. Use separate entries for distinct methods. A UI pass or fail needs evidence on the test. Reports in recording mode use only `Recording review`. Complete coverage requires resolved per-device results, plus UI operations for live modes. Structural validation cannot verify the completeness of your inventory or prove input occurred. Existing files without coverage or method fields still load.
+- Use UTF-8 JSON. Set `language` to `en` (default) or `zh-CN`. Keep field names and controlled values in English in both modes. Write free text in the user's language. Use `lite`, `full`, `ultra` or `recording` for `mode`. Supply project, platform, version, date, summary and at least one test. Give environment and limits when applicable. In any live tier, use the optional `review` to summarize patterns or conflicts across roles.
+- Live runs set `target` to `real` (default) or `simulated` and `motion` to `on` or `off`. Describe isolation, modeled behavior and gaps in `environment` and `limits`. Headless execution is an environment detail. With Motion off, omit recordings, clip references and recording reviews. This exclusion does not reduce coverage. Saved preferences never change archived settings.
+- New reports set `coverage` to `Incomplete` or `Complete`. Label each test with `method` set to `UI operation`, `Code verification` or `Recording review`. Use separate entries for distinct methods. A UI pass or fail needs evidence on the test. Reports in recording mode use only `Recording review`. Complete coverage requires resolved per-device results, plus UI operations for live modes. Structural validation cannot verify the completeness of your inventory or prove input occurred. Legacy files without coverage, method or live settings still load. To regenerate an older completed live report, supply verified settings and meet the role minimum or mark it incomplete. Keep the original archive intact.
 - A test requires group, title, scope and results keyed by device or environment. Results are `Pass`, `Fail`, `Partial`, `Review`, `Blocked` or `Untested`. Use Partial for missing operations or evidence. For Review or Partial without an issue ID, use `category` and `description` to explain the observation or gap. Use `note` for extra detail. When all devices pass, the detail pane shows the results and scope without a redundant heading or issue fields.
 - List each distinct finding once in the relevant test's `issues`. Give it a unique id, title, severity (`High`, `Medium`, `Minor`, `Low`), history (`New`, `Persistent`, `Recurring`, `Not reproduced`, `Review`), steps, expected, actual, rate and at least one clip or evidence link. Include a category such as Functional behavior, Layout, Design inconsistency, Animation or Performance. Add stage for transitions and note for retest conditions. The detail pane pairs each description with its category and test case.
 - Each video needs device and title. The video key defaults to a subdirectory containing `run.mp4` and `scan/`. Override with `file` and `scan` relative to RUN. Optionally provide a `poster`. If scanning failed, set `reason` and optionally `seconds` and link the error log. A successful scan with zero events is valid.
 - Each test and issue can reference its own clips by video key or by objects as shown above. `at` is in seconds from the first displayed frame. Set `event` to the corresponding events.csv ID to override the nearest interval. With only an event ID and video key, replay starts just before that event. Use `label` for repeated actions and `quick` to name shortcuts.
 - Add `links` on a report, test, issue or video as a map of labels to non-empty local files, for example `{"Before":"shots/reference.png","After":"shots/dialog.png"}`. Use forward slashes and paths inside RUN. Omit videos and clips for screenshot or log-only tests.
 
-## Ultra role experience
+## Role experience in every live tier
 
-For each simulated role goal, use a UI test with `role`, `goal` and `outcome`. Add its assessment even when the function passed. Ultra reports marked complete require at least two distinct roles and an assessment for every recorded goal. Place the assessment in `experience`. For each suggestion use `High`, `Medium` or `Low` and include clips or links from this run. The report renders evidence links with the suggestion. If the design works well, use an empty `suggestions` array and a `reason` that explains what you tried and why you would keep it.
+For each simulated role goal, use a UI test with `role`, `goal` and `outcome`. Add its assessment even when the function passed. Complete coverage requires at least 2 distinct roles for Lite, 3 for Full and 5 for Ultra. Give each goal a final outcome, UI evidence and an assessment. Include constraints and decisions in `scope`. Role names must contain visible text. Counting ignores case, whitespace, zero-width spaces and byte order marks, and merges canonically equivalent Unicode spellings. The report preserves the original names. Check that the roles differ in substance before marking completion. Place the assessment in `experience`. For each suggestion use `High`, `Medium` or `Low` and include clips or links from this run. The report renders evidence links with the suggestion. If the design works well, use an empty `suggestions` array and a `reason` that explains what you tried and why you would keep it.
 
 ```json
 {
