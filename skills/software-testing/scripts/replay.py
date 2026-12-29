@@ -16,6 +16,7 @@ INPUT = "report.json"
 OUTPUT = "replay.html"
 MARKER = "<!-- BlinkQA:replay -->"
 TOKEN = "%%REPORT_JSON%%"
+MODES = ("lite", "full", "ultra", "recording", "flow")
 STATES = ("Fail", "Review", "Blocked", "Partial", "Untested", "Pass")
 SEVERITY = ("High", "Medium", "Minor", "Low")
 METHODS = ("UI operation", "Code verification", "Recording review")
@@ -321,14 +322,16 @@ class Batch:
             "language limits environment review coverage",
             "videos links tests",
         )
-        require(data["mode"] in ("lite", "full", "ultra", "recording"), "Invalid mode")
+        require(data["mode"] in MODES, "Invalid mode")
         require(
-            not data.get("review") or data["mode"] == "ultra",
-            "Subjective review requires ultra mode",
+            not data.get("review") or data["mode"] in ("ultra", "flow"),
+            "Experience review requires Ultra or Flow",
         )
         self.links(data)
         videos = data.setdefault("videos", {})
         require(isinstance(videos, dict), "videos must be an object")
+        flow = data["mode"] == "flow"
+        require(not flow or not videos, "Use static evidence for Flow")
         for key, v in videos.items():
             text(key, "clip key")
             fields(v, key, "title device", "file scan reason poster", "links seconds")
@@ -347,7 +350,7 @@ class Batch:
         tests = data.get("tests")
         require(isinstance(tests, list) and tests, "Provide at least one test")
         role_fields = {"role", "goal", "outcome", "experience"}
-        classified = "coverage" in data or any(
+        classified = flow or "coverage" in data or any(
             isinstance(test, dict) and (role_fields | {"method"}).intersection(test)
             for test in tests
         )
@@ -374,14 +377,15 @@ class Batch:
             self.evidence(test, videos, loc)
             if classified:
                 method = test.get("method")
+                require(not flow or method != "Recording review", f"{loc} Flow excludes recording review")
                 require(method in METHODS, f"{loc} missing or invalid verification method")
                 require(data["mode"] != "recording" or method == "Recording review",
                         f"{loc} recording-only reports require Recording review")
                 if method == "UI operation" and {"Pass", "Fail"}.intersection(states.values()):
                     require(test["clips"] or test["links"], f"{loc} UI result missing evidence")
-                if role_fields.intersection(test):
-                    require(data["mode"] == "ultra" and method == "UI operation",
-                            f"{loc} role goals require an Ultra UI operation")
+                if (flow and method == "UI operation") or role_fields.intersection(test):
+                    require(data["mode"] in ("ultra", "flow") and method == "UI operation",
+                            f"{loc} role goals require an Ultra or Flow UI operation")
                     for key in ("role", "goal", "outcome"):
                         text(test.get(key), f"{loc}.{key}")
                     if "experience" in test:
@@ -414,10 +418,11 @@ class Batch:
             if data["mode"] != "recording":
                 require(any(test["method"] == "UI operation" for test in tests),
                         "Live testing requires UI operations to claim complete coverage")
-            if data["mode"] == "ultra":
+            if data["mode"] in ("ultra", "flow"):
                 roles = [test for test in tests if "role" in test]
-                require(len({test["role"].strip().casefold() for test in roles}) >= 2,
-                        "Ultra requires at least two distinct roles")
+                if data["mode"] == "ultra":
+                    require(len({test["role"].strip().casefold() for test in roles}) >= 2,
+                            "Ultra requires at least two distinct roles")
                 require(all("experience" in test for test in roles),
                         "Every role goal requires an experience review")
         return data
@@ -460,11 +465,16 @@ class Batch:
             )
 
 
-def build(path, init=False, check=False):
+def build(path, init=False, check=False, mode="full"):
     if init:
+        start = dict(START, mode=mode)
+        if mode == "flow":
+            task = dict(START["tests"][0], method="UI operation", role="", goal="", outcome="",
+                        experience={"reflection": "", "suggestions": [], "reason": ""})
+            start["tests"] = [task]
         path.mkdir(parents=True, exist_ok=True)
         with (path / INPUT).open("x", encoding="utf-8") as f:
-            json.dump(START, f, ensure_ascii=False, indent=2)
+            json.dump(start, f, ensure_ascii=False, indent=2)
             f.write("\n")
         print(path / INPUT)
         return
@@ -495,11 +505,16 @@ def build(path, init=False, check=False):
         finally:
             Path(tmp.name).unlink(missing_ok=True)
     tests, videos = data["tests"], data["videos"].values()
-    print(
-        f"{target}  tests={len(tests)}  issues={sum(len(t['issues']) for t in tests)}  "
-        f"clips={len(videos)}  events={sum(len(v['events']) for v in videos)}  "
-        f"unscanned={sum(bool(v.get('reason')) for v in videos)}"
-    )
+    summary = f"{target}  tests={len(tests)}  issues={sum(len(t['issues']) for t in tests)}"
+    if data["mode"] == "flow":
+        count = sum(len(t.get("experience", {}).get("suggestions", [])) for t in tests)
+        summary += f"  suggestions={count}"
+    else:
+        summary += (
+            f"  clips={len(videos)}  events={sum(len(v['events']) for v in videos)}  "
+            f"unscanned={sum(bool(v.get('reason')) for v in videos)}"
+        )
+    print(summary)
 
 
 if __name__ == "__main__":
@@ -514,9 +529,12 @@ if __name__ == "__main__":
         action="store_true",
         help="verify the generated report and attachments without writing",
     )
+    parser.add_argument("--mode", choices=MODES, help="mode for a new run (default full)")
     args = parser.parse_args()
+    if args.mode and not args.init:
+        parser.error("--mode requires --init")
     try:
-        build(args.batch.expanduser(), args.init, args.check)
+        build(args.batch.expanduser(), args.init, args.check, args.mode or "full")
     except (
         ValueError,
         OSError,

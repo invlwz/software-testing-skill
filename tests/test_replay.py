@@ -121,6 +121,72 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(data["coverage"], "未完成")
         self.assertEqual([t["method"] for t in data["tests"]], ["界面实操", "代码验证"])
 
+    def test_flow_init_and_single_role_review(self):
+        folder = self.run_dir / "flow"
+        subprocess.run(
+            [sys.executable, str(SKILL / "scripts/replay.py"), "--init", "--mode", "flow", str(folder)],
+            check=True,
+        )
+        self.assertEqual(self.data["mode"], "full")
+        self.data = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.data["mode"], "flow")
+        task = self.data["tests"][0]
+        self.assertEqual(task["method"], "UI operation")
+        self.data.update(project="Notes", platform="Web", version="1", coverage="Complete",
+                         summary="Move succeeded", review="Make the destination visible")
+        (self.run_dir / "steps.txt").write_text("Moved a note, reopened the folder and found it.")
+        evidence = {"Steps": "steps.txt"}
+        task.update(group="Folders", title="Move", scope="Select, move and reopen",
+                    role="New user", goal="File a note", outcome="Found it in Research",
+                    results={"Headless model": "Pass"}, links=evidence)
+        idea = dict(area="Confirmation", priority="Medium", expected="See destination",
+                    observed="Only says Moved", impact="Requires a second lookup",
+                    proposal="Name the folder", verify="Confirmation names Research",
+                    links=evidence)
+        task["experience"].update(reflection="Unclear destination", suggestions=[idea])
+        self.data["tests"].append(dict(method="Code verification", group="Folders",
+                                      title="Check storage", scope="Destination ID",
+                                      results={"Fixture": "Pass"}, links=evidence))
+        for lang, label in (("en", "Flow review"), ("zh-CN", "流程评审")):
+            self.data["language"] = lang
+            html, data = self.render()
+            self.assertIn(label, html)
+            self.assertEqual(data["videos"], {})
+            self.assertEqual(data["tests"][0]["experience"]["suggestions"][0]["links"], evidence)
+        idea["links"] = {}
+        with self.assertRaisesRegex(ValueError, "suggestions.*missing evidence"):
+            self.render()
+        task["experience"].update(suggestions=[], reason="Verified the folder name on return")
+        self.render()
+        del task["experience"]
+        with self.assertRaisesRegex(ValueError, "experience review"):
+            self.render()
+        self.data["coverage"] = "Incomplete"
+        task["results"] = {"Headless model": "Blocked"}
+        self.render()
+
+    def test_flow_rejects_recordings_and_unsupported_completion(self):
+        self.data.update(mode="flow", coverage="Complete")
+        self.test.update(method="Code verification", results={"Model": "Pass"})
+        with self.assertRaisesRegex(ValueError, "requires UI operations"):
+            self.render()
+        self.test["method"] = "Recording review"
+        with self.assertRaisesRegex(ValueError, "excludes recording"):
+            self.render()
+        self.test["method"] = "UI operation"
+        with self.assertRaisesRegex(ValueError, "missing evidence"):
+            self.render()
+        (self.run_dir / "log.txt").write_text("Opened the editor")
+        self.test["links"] = {"Steps": "log.txt"}
+        with self.assertRaisesRegex(ValueError, "role"):
+            self.render()
+        self.data["videos"] = {"phone": {}}
+        with self.assertRaisesRegex(ValueError, "static evidence"):
+            self.render()
+        del self.data["videos"], self.data["coverage"], self.test["method"]
+        with self.assertRaisesRegex(ValueError, "Specify coverage"):
+            self.render()
+
     def test_ultra_review_requires_distinct_goals_and_evidence(self):
         self.data.update(mode="ultra", coverage="Complete")
         (self.run_dir / "capture.txt").write_text("Isolated test evidence")

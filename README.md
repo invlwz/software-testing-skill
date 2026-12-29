@@ -28,6 +28,12 @@ For live testing, provide an isolated environment, test data and an authorized U
 
 For manual installation, download `software-testing.zip` from [Releases](https://github.com/invlwz/software-testing-skill/releases/latest) and place the entire extracted `software-testing` folder in your agent’s skills directory.
 
+## Review a specific workflow with Flow
+
+> Use BlinkQA Flow to check whether a new user can find Move, predict where a note will go and recover from choosing the wrong folder.
+
+Flow follows the requested journey in isolation. It uses screenshots or step logs to show where a user might hesitate and how to verify a proposed change. A single role is enough. It skips recording, animation, visual audits and performance checks. A headless model can reveal decisions worth revisiting. The report identifies what remains unverified in the native app.
+
 ## Choose how far to explore
 
 ![Lite covers frequent tasks, Full covers reachable workflows from a user’s perspective, and Ultra adds independent exploration and longer sessions.](docs/modes.png)
@@ -52,7 +58,7 @@ Suppose the main task is editing a note. Follow a branch to an action and read a
 
 <img src="docs/branches.png" width="920" alt="Nine example paths in a notes app. Lite covers save, cancel and retry. Full adds filtering, moving notes and undoing an archive. Ultra also explores app switches, role changes and repeated interruptions.">
 
-Every mode checks the outcome and the interaction itself. For a notes app, that means following an edit beyond the Save button.
+Lite, Full and Ultra check the outcome and the interaction itself. For a notes app, that means following an edit beyond the Save button.
 
 - **Stored state** — Does a canceled edit leak into search results? Does a saved change survive a restart?
 - **Layout and gestures** — Can you reach Save with the keyboard up and a long title? What happens if you reverse a swipe halfway through?
@@ -104,14 +110,14 @@ The reviewer compares repeated interactions and explains intentional fades or cu
 
 The default [interactive report](skills/software-testing/references/report.md) connects the test tree, per-device results, issues, recordings and evidence. Playback starts at 0.25×, remembers your speed when storage is available and pauses after the selected action. Click or drag on Motion and Timeline to inspect frames. Hold Ctrl or Command and scroll to zoom the time axis.
 
-Each mode checks whether secondary screens and overlays match the product's design. For a mismatch, compare both screens side by side using the linked evidence. To confirm device stutter, repeat the action without recording and check platform timing data.
+Lite, Full and Ultra check whether secondary screens and overlays match the product's design. For a mismatch, compare both screens side by side using the linked evidence. To confirm device stutter, repeat the action without recording and check platform timing data.
 
 | Deliverable | What you can verify |
 | --- | --- |
 | Bug report | Severity, build, shortest steps, expected and observed results, attempts and reproductions |
 | Coverage by device | Which paths passed, failed, were blocked or remain untested |
 | Evidence | Affected screen region, timestamps, frames and links to the supporting artifacts |
-| Ultra role review | Goal, saved outcome, design worth preserving, and suggestions with evidence and acceptance checks |
+| Flow and Ultra role reviews | Goal, saved outcome, design worth preserving, and suggestions with evidence and acceptance checks |
 | Retest history | With previous reports available, which issues are new, persistent, recurring or no longer reproducible |
 
 The agent checks its inventory against actual operations before reporting coverage. It saves progress outside the source tree so an interrupted run can resume.

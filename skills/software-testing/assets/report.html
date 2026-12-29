@@ -240,6 +240,8 @@ function svg(name){
 document.querySelectorAll('[data-icon]').forEach(e=>e.append(svg(e.dataset.icon)))
 
 const report=JSON.parse($('payload').textContent)
+const flow=report.mode==='flow'
+const modeLabel=flow?'%%flow_review%%':report.mode
 const {tests,videos}=report
 const states={'%%pass%%':'good','%%failed_status%%':'bad','%%partial%%':'part','%%review%%':'warn','%%blocked%%':'none','%%untested%%':'none'}
 const levels=['%%high%%','%%medium%%','%%minor%%','%%low%%']
@@ -539,13 +541,13 @@ function readReport(index){
  page.replaceChildren()
  $('readerTitle').textContent=index?'%%evidence%%':'%%report%%'
  add(page,'h2',report.project+' · '+report.platform+' '+report.version)
- add(page,'p',[report.date,report.mode,report.environment].filter(Boolean).join(' · '),'muted')
+ add(page,'p',[report.date,modeLabel,report.environment].filter(Boolean).join(' · '),'muted')
  if(report.coverage)add(page,'p','%%coverage_status%% · '+report.coverage,'muted')
  add(page,'p',report.summary)
  if(report.limits)add(section(page,'%%limitations%%'),'p',report.limits)
  if(report.review)add(section(page,'%%notes%%'),'p',report.review)
  const n=movies.filter(m=>m.record.reason).length
- add(page,'p',tests.length+' %%tests_alt%% · '+issues.length+' %%issues%% · '+movies.length+' %%clips%% · '+n+' %%unscanned_alt_alt%%')
+ add(page,'p',tests.length+' %%tests_alt%% · '+issues.length+' %%issues%%'+(flow?'':' · '+movies.length+' %%clips%% · '+n+' %%unscanned_alt_alt%%'))
  links(add(page,'div','','actions'),report.links)
  for(const q of issues){
   const el=section(page,[q.id,q.category||q.parent.category,q.history,q.severity].filter(Boolean).join(' · '))
@@ -1214,7 +1216,9 @@ for(const {item,i,label} of shortcuts){
  })
 }
 $('jump').hidden=!shortcuts.length
-;['%%tests%%','%%issues_alt%%','%%clips_alt%%'].forEach((s,i)=>add(button($('modes'),s,()=>resetMode(i)),'small',sets[i].length))
+const tabs=['%%tests%%','%%issues_alt%%']
+if(!flow)tabs.push('%%clips_alt%%')
+tabs.forEach((s,i)=>add(button($('modes'),s,()=>resetMode(i)),'small',sets[i].length))
 $('summary').onclick=()=>readReport(false)
 $('index').onclick=()=>readReport(true)
 $('overview').onclick=overview
@@ -1229,7 +1233,8 @@ function layout(){
  if(!compact.matches)$('drawer').close()
  $(compact.matches?'drawer':'dock').append($('sidebar'))
 }
-document.title='%%test_replay%% · '+report.project+' '+report.platform
+if(flow)document.querySelector('h1 span').textContent=modeLabel
+document.title=(flow?modeLabel:'%%test_replay%%')+' · '+report.project+' '+report.platform
 $('project').textContent=report.project
 document.querySelector('.spec').textContent=[report.platform,report.version,report.mode].join(' · ')
 document.querySelector('time').textContent=report.date

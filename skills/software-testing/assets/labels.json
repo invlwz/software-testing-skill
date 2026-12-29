@@ -10,6 +10,7 @@
   "proposed_change": {"en": "Proposed change", "zh-CN": "建议改动"},
   "acceptance_check": {"en": "Acceptance check", "zh-CN": "验收条件"},
   "coverage_status": {"en": "Coverage", "zh-CN": "覆盖状态"},
+  "flow_review": {"en": "Flow review", "zh-CN": "流程评审"},
   "test_replay": {"en": "Test replay", "zh-CN": "实测回放"},
   "open_navigation": {"en": "Open navigation", "zh-CN": "打开测试目录"},
   "tests": {"en": "Tests", "zh-CN": "测试树"},
