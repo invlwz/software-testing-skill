@@ -190,6 +190,69 @@ class ReplayTest(unittest.TestCase):
             self.render()
 
     @unittest.skipUnless(shutil.which("node"), "Node.js required to execute the report script")
+    def test_role_paths_follow_local_screens_and_keep_goal_only_archives(self):
+        self.data.update(mode="lite", coverage="Incomplete", motion="off", target="simulated")
+        (self.run_dir / "menu 1.PNG").write_bytes(b"fixture")
+        steps = [
+            dict(action="Open menu", reason="Look for Save", result="Menu open", screen="Menu"),
+            dict(action="Save", reason="Keep changes", result="Saved", missing="Private content"),
+        ]
+        self.test.update(method="UI operation", role="Reader", goal="Save", outcome="Saved",
+                         results={"Web": "Pass"}, links={"Menu": "menu 1.PNG"}, decisions=steps)
+        self.data["tests"].append(dict(self.test, role=" reader ", goal="Reopen"))
+        del self.data["tests"][1]["decisions"]
+        for language, label in (("en", "Role paths"), ("zh-CN", "角色流程")):
+            self.data["language"] = language
+            html, data = self.render()
+            self.assertIn(label, html)
+            self.assertNotIn("%%", html)
+            self.assertEqual(data["roleCount"], 1)
+            self.assertEqual(data["tests"][1]["roleGroup"], "Reader")
+            self.assertEqual(data["tests"][0]["decisions"], steps)
+            paths = html[html.index("const showPaths="):html.index("const groups=")]
+            subprocess.run(["node", "-", json.dumps(data["tests"])], input="""
+const assert = require('node:assert/strict')
+const tests = JSON.parse(process.argv[2])
+const movies = [], issues = [], unique = a => [...new Set(a)]
+function view(report) {
+ const motionOff = report.motion === 'off'
+""" + paths + """
+ return {rows: sets[2], roles}
+}
+const {rows, roles} = view({mode:'lite', motion:'off'})
+assert.deepEqual(roles, ['Reader'])
+assert.deepEqual(rows.map(r=>r.title), ['Open menu', 'Save', 'Open'])
+assert.deepEqual(rows[0].links, {Menu:'menu%201.PNG'})
+assert.deepEqual(rows[1].links, {})
+assert.equal(rows[2].step, null)
+assert.equal(rows[2].links, tests[1].links)
+assert.equal(view({mode:'lite'}).rows.length, 3)
+assert.equal(view({mode:'lite', motion:'on'}).rows, movies)
+assert.equal(view({mode:'recording'}).rows, movies)
+""", text=True, check=True, timeout=10)
+
+    def test_decisions_require_a_role_and_unambiguous_evidence(self):
+        self.data.update(coverage="Incomplete", motion="off", target="real")
+        self.test.update(method="UI operation", results={"Web": "Pass", "Phone": "Pass"},
+                         links={"Log": "steps.txt", "Menu": "menu.png"})
+        for path in self.test["links"].values():
+            (self.run_dir / path).write_bytes(b"fixture")
+        step = dict(action="Open", reason="Find Save", result="Menu", screen="Menu", device="Web")
+        self.test["decisions"] = [step]
+        with self.assertRaisesRegex(ValueError, "role"):
+            self.render()
+        self.test.update(role="Editor", goal="Save", outcome="Saved")
+        self.render()
+        for invalid in ([], {}, [None], [dict(step, screen="Log")], [dict(step, screen="Other")],
+                        [dict(step, missing="No capture")], [dict(step, reason=" ")],
+                        [dict(step, device="Unknown")], [dict(step, device=None)],
+                        [{k: v for k, v in step.items() if k != "screen"}],
+                        [{k: v for k, v in step.items() if k != "device"}]):
+            with self.subTest(invalid=invalid):
+                self.test["decisions"] = invalid
+                with self.assertRaisesRegex(ValueError, "decisions"):
+                    self.render()
+
     def test_recording_badges_in_clips_view(self):
         html, _ = self.render()
         leaf = html[html.index("function leaf("):html.index("function groupTitle(")]

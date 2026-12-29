@@ -112,6 +112,8 @@ The reviewer compares repeated interactions and explains intentional fades or cu
 
 The default [interactive report](skills/software-testing/references/report.md) connects the test tree, per-device results, issues, recordings and evidence. Playback starts at 0.25×, remembers your speed when storage is available and pauses after the selected action. Click or drag on Motion and Timeline to inspect frames. Hold Ctrl or Command and scroll to zoom the time axis.
 
+With Motion off, **Role paths** replaces Clips. Filter by role or search for a step to see what prompted each choice, the action, the result and its screenshot. Select the image to enlarge it.
+
 Each mode checks whether secondary screens and overlays match the product's design. For a mismatch, compare both screens side by side using the linked evidence. With Motion on, to confirm device stutter, repeat the action without recording and check platform timing data.
 
 | Deliverable | What you can verify |

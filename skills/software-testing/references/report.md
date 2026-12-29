@@ -88,6 +88,22 @@ For each simulated role goal, use a UI test with `role`, `goal` and `outcome`. A
 }
 ```
 
+## Role paths with Motion off
+
+In each new role test, record key choices in order. The third tab groups steps by role and goal. Search for a choice, select its thumbnail to inspect the step, then enlarge the screen or move to an adjacent step. The tab count is the number of distinct roles. With Motion on or in a recording review, this tab remains Clips.
+
+```json
+{
+  "links": {"Folder menu": "shots/menu.png", "Saved note": "shots/saved.png"},
+  "decisions": [
+    {"action": "Open Move", "reason": "The note is in Inbox and the toolbar shows a folder.", "result": "The folder menu opened.", "screen": "Folder menu"},
+    {"action": "Choose Research", "reason": "Research matches the project.", "result": "The note appeared in Research.", "screen": "Saved note"}
+  ]
+}
+```
+
+Use the label of a PNG, JPEG, WebP or AVIF in this test’s `links` for `screen`. If capture is unavailable, replace `screen` with `missing` and a specific explanation. Link the log separately. For multiple devices, name the matching `results` key in each step’s `device`. Older goals without `decisions` keep their scope, outcome and attachments together. Never infer a step sequence from file order.
+
 ## Reading the replay
 
 Select a test, issue or event to replay an interval. The initial speed is 0.25×. Speed changes persist when browser storage is available. Playback pauses after the marked action, usually with half a second of context and before the next event. Without a nearby event the default tail is two seconds. Replay repeats that interval. Press play to continue, or choose a full recording from Clips.

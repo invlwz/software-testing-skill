@@ -40,6 +40,8 @@ Prefer the real app with isolated data. Mocking external devices or services sti
 
 Scroll each page to the end. Check hidden gestures, disabled, empty and populated states. Cross-check the inventory against docs and history. Group repeated list rows only when their behavior matches and keep boundary or special cases. Traverse menus, dialogs, drawers and subpages, then return to the next control. Verify cross-page results and reuse records for states already exercised. Before leaving a main page, fill reachable gaps and record what conditions are needed for the rest. Revisit when those conditions are met.
 
+With Motion off, record each role’s key decisions in order as [decisions](references/report.md#role-paths-with-motion-off). At each choice, capture an authorized still, the visible cue or constraint, the chosen action and the actual result. Include detours and recovery. Explain any missing screen and retain the step log. Verify the step-to-screen matches before delivery.
+
 ## Exercise each path
 
 1. Write down the initial state, action, expected feedback and data change. With Motion on and permission, record continuously, mark action times and observe until the UI settles.
