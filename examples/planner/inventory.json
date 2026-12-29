@@ -1,0 +1,22 @@
+{
+  "board.empty": "Empty Active, Pinned and Archive views display the empty state.",
+  "timer.empty": "Timer before selection explains how to choose a task. Start is disabled. Board returns.",
+  "editor.invalid": "New task, submit spaces, see validation and remain in the editor.",
+  "editor.cancel": "Type a title and cancel. No task is added.",
+  "editor.create": "Save a new task and find it in Active.",
+  "editor.rename": "Open a row, rename, save and reload. Only the new name remains.",
+  "editor.escape": "Change a title, press Escape and reopen. The saved name survives.",
+  "board.pin": "More, Pin, Pinned, More, Unpin. Check the star and filter membership.",
+  "board.swipe": "Swipe left on a row title to toggle the star. Check the filtered result.",
+  "board.interrupt": "Interrupt the swipe before release. Check the title and pin state.",
+  "board.archive": "More, Organize, Archive. Check disappearance and Archive membership.",
+  "archive.restore": "Archive omits Focus. Restore through Organize and verify Active membership.",
+  "board.rotate": "Rotate with multiple rows and a nested menu open. Exercise the menu in landscape and return to portrait.",
+  "board.keyboard": "Use keyboard focus to open menus, toggle a pin and save through Enter.",
+  "board.boundary": "Scroll a long list, edit its last item at the 80-character limit and recheck the first.",
+  "timer.select": "More, Focus shows the selected task. Start enables before the session.",
+  "timer.running": "Start once. Repeated start is disabled. Return to the board and reject a competing Focus.",
+  "timer.rest": "Observe automatic Focus to Rest and disabled Start without skipping time.",
+  "timer.finished": "Observe Finished, return to Board and reopen Timer. Restart is available.",
+  "visual": "Compare the board, editor, nested menus and timer for clipping, focus and consistent controls."
+}

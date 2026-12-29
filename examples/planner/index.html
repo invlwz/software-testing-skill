@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldwork · Sample planner</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:38rem;margin:auto;padding:1rem;font:17px/1.45 system-ui;background:#f3f5f1;color:#163e36}
+h1{font-size:1.7rem;margin:.5rem 0}
+button,input,select,summary{font:inherit;padding:.65rem;border:1px solid #507870;border-radius:.55rem;background:white;color:inherit}
+button,summary{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button[type=submit],#create,#start{background:#15584c;color:white}
+input{width:100%}
+article,details{background:white;border-radius:.8rem;padding:.75rem;margin:.75rem 0}
+article>button:first-child{touch-action:pan-y;overflow-wrap:anywhere;text-align:left;width:100%}
+nav,.actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.6rem 0}
+summary{border:0}
+output{font-variant-numeric:tabular-nums;font-size:2rem}
+:focus-visible{outline:3px solid #a04613;outline-offset:2px}
+#status{font-weight:600}
+@media(orientation:landscape) and (min-width:650px){#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}}
+</style>
+<main>
+<h1>Fieldwork</h1>
+<section id="board" aria-label="Board">
+<nav><button id="create">New task</button>
+<label>Show <select id="filter"><option>Active</option><option>Pinned</option><option>Archive</option></select></label>
+<button id="clock">Timer</button></nav>
+<div id="cards"></div>
+</section>
+<section id="editor" hidden>
+<h2>Edit task</h2>
+<form><label>Task name<input id="title" maxlength="80" autocomplete="off"></label>
+<div class="actions"><button type="submit">Save</button><button id="cancel" type="button">Cancel</button></div></form>
+</section>
+<section id="timer" hidden>
+<h2>Session</h2><p id="subject"></p><output id="phase"></output>
+<p>Focus for 12 seconds, then rest for 6 seconds.</p>
+<nav><button id="start">Start</button><button id="back">Board</button></nav>
+</section>
+<p id="status" role="status"></p>
+</main>
+<script>
+const get=id=>document.getElementById(id)
+const data=JSON.parse(localStorage.getItem('fieldwork')||'{"tasks":[],"session":null}')
+const save=()=>localStorage.setItem('fieldwork',JSON.stringify(data))
+const say=message=>get('status').textContent=message
+let editing
+function show(page){
+  for(const el of document.querySelectorAll('section'))el.hidden=el.id!==page
+  say('')
+  if(page==='board')render()
+  if(page==='timer')tick()
+}
+function edit(task){
+  editing=task
+  get('title').value=task?.title||''
+  show('editor')
+  get('title').focus()
+}
+get('create').onclick=()=>edit(null)
+get('cancel').onclick=()=>show('board')
+document.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  const title=get('title').value.trim()
+  if(!title)return say('Enter a task name.')
+  if(editing)editing.title=title
+  else data.tasks.push({id:crypto.randomUUID(),title,pin:false,archived:false})
+  save()
+  get('filter').value=editing?.archived?'Archive':'Active'
+  show('board')
+  say('Saved')
+}
+function button(parent,label,action){
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=action
+  parent.append(b)
+  return b
+}
+function menu(parent,label){
+  const box=document.createElement('details'),heading=document.createElement('summary')
+  heading.textContent=label
+  box.append(heading)
+  parent.append(box)
+  return box
+}
+function render(){
+  const view=get('filter').value,cards=get('cards')
+  const tasks=data.tasks.filter(t=>view==='Archive'?t.archived:!t.archived&&(view==='Active'||t.pin))
+  cards.replaceChildren()
+  if(!tasks.length)cards.textContent='No tasks here.'
+  for(const task of tasks){
+    const row=document.createElement('article')
+    const toggle=key=>{
+      task[key]=!task[key]
+      save()
+      render()
+      say(key==='pin'?(task.pin?'Pinned':'Unpinned'):(task.archived?'Archived':'Restored'))
+    }
+    const name=button(row,(task.pin?'★ ':'')+task.title,()=>edit(task))
+    let origin=null,swiped=false
+    name.onpointerdown=e=>{
+      origin=e.clientX
+      swiped=false
+      name.setPointerCapture(e.pointerId)
+    }
+    name.onpointercancel=()=>{origin=null;swiped=true}
+    name.onpointerup=e=>{
+      if(origin===null)return
+      const dx=e.clientX-origin
+      origin=null
+      if(dx < -64){swiped=true;toggle('pin')}
+    }
+    name.onclick=e=>{if(!swiped||e.detail===0)edit(task)}
+    const more=menu(row,'More')
+    button(more,task.pin?'Unpin':'Pin',()=>toggle('pin'))
+    const organize=menu(more,'Organize')
+    button(organize,task.archived?'Restore':'Archive',()=>toggle('archived'))
+    if(!task.archived)button(more,'Focus',()=>{
+      if(data.session?.end>Date.now())return say('Finish the current session first.')
+      data.session={id:task.id,end:null}
+      save()
+      show('timer')
+    })
+    cards.append(row)
+  }
+}
+get('filter').onchange=()=>{say('');render()}
+get('clock').onclick=()=>show('timer')
+get('back').onclick=()=>show('board')
+function tick(){
+  const session=data.session
+  const task=data.tasks.find(t=>t.id===session?.id)
+  get('subject').textContent=task?.title||'Choose Focus from a task menu.'
+  const left=Math.ceil(((session?.end||0)-Date.now())/1000)
+  get('start').disabled=!task||task.archived||left>0
+  const label=!session?.end?'Ready':left>6?'Focus '+(left-6):left>0?'Rest '+left:'Finished'
+  if(get('phase').textContent!==label)get('phase').textContent=label
+}
+get('start').onclick=()=>{data.session.end=Date.now()+18000;save();tick()}
+setInterval(()=>{if(!get('timer').hidden)tick()},200)
+document.onkeydown=e=>{
+  if(e.key==='Escape'){
+    for(const item of document.querySelectorAll('details'))item.open=false
+    show('board')
+  }
+}
+render()
+</script>
+</html>
